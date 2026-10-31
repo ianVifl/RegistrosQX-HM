@@ -2,7 +2,7 @@
 import { IC } from "./icons.js";
 import { campoFecha } from "./calendario.js";
 import { esAdmin } from "./state.js";
-import { $, esc, avance, infoEstatus, ESTATUS, SEXO, EDAD_MAX, OPCIONES_DURACION, etiquetaDuracion, ajustarDuracion } from "./utils.js";
+import { $, esc, avance, infoEstatus, ESTATUS, CANCELADA, SEXO, EDAD_MAX, OPCIONES_DURACION, etiquetaDuracion, ajustarDuracion } from "./utils.js";
 
 export const pill = r => {
   const i = infoEstatus(r);
@@ -21,12 +21,16 @@ export const datosPaciente = r => `${r.edad} año${r.edad === 1 ? "" : "s"} · $
 export const notasClinicas = r => [["Diagnóstico", r.diagnostico], ["Servicios especiales", r.serviciosEspeciales]]
   .filter(([, texto]) => texto)
   .map(([etiqueta, texto]) => `<div class="nota"><div class="lbl">${etiqueta}</div><div>${esc(texto)}</div></div>`).join("");
+/** Motivo de una cirugía cancelada; vacío en las demás. */
+export const motivo = r => r.motivoCancelacion
+  ? `<div class="nota motivo"><div class="lbl">Motivo de cancelación</div><div>${esc(r.motivoCancelacion)}</div></div>` : "";
 export const kpi = (n, t) => `<div class="card kpi"><b>${n}</b><span>${t}</span></div>`;
 export const vacio = msg => `<div class="empty">${msg}</div>`;
 
-export const leyenda = () => `<div class="legend">
+/** `canceladas`: el Dashboard nunca las muestra, así que solo Administración las incluye en la leyenda. */
+export const leyenda = ({ canceladas = false } = {}) => `<div class="legend">
   <span><b style="background:var(--green)"></b>En progreso</span><span><b style="background:var(--blue)"></b>En espera</span>
-  <span><b style="background:var(--gray)"></b>Finalizada</span><span><b style="background:var(--violet)"></b>Con aseguradora</span>
+  <span><b style="background:var(--gray)"></b>Finalizada</span>${canceladas ? `<span><b style="background:var(--red)"></b>Cancelada</span>` : ""}<span><b style="background:var(--violet)"></b>Con aseguradora</span>
   <span><b style="background:var(--amber)"></b>Sin aseguradora (No)</span></div>`;
 
 export const pager = etiqueta => `<div class="pager" role="group" aria-label="Paginación">
@@ -75,7 +79,7 @@ export function formulario(p, r = {}, { edicion = false, columna = false } = {})
     ${campo("q", "Quirófano", `<select id="${p}q">${opciones(QUIROFANOS, r.quirofano)}</select>`)}
     ${campo("f", "Fecha y hora", campoFecha(`${p}f`, (r.fechaCirugia || fechaPorDefecto()).slice(0, 16)), `${p}fb`)}
     ${campo("d", "Duración estimada", `<select id="${p}d">${duraciones}</select>`)}
-    ${edicion ? campo("e", "Estatus", `<select id="${p}e">${Object.entries(ESTATUS).map(([v, i]) =>
+    ${edicion ? campo("e", "Estatus", `<select id="${p}e">${Object.entries(ESTATUS).filter(([v]) => v !== CANCELADA).map(([v, i]) =>
       `<option value="${v}" ${v === r.estatus ? "selected" : ""}>${i.txt}</option>`).join("")}</select>`) : ""}
     ${campo("a", "Aseguradora (No si no tiene)", `<input id="${p}a" value="${esc(r.aseguradora ?? "No")}">`)}
     ${campo("dx", "Diagnóstico", `<textarea id="${p}dx" rows="3">${esc(r.diagnostico)}</textarea>`, undefined, "ancho")}

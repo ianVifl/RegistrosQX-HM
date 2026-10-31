@@ -12,6 +12,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from app import bitacora
+from app.schemas import CANCELADA
 
 MEDIA = {
     "pdf": "application/pdf",
@@ -36,6 +37,17 @@ COLUMNAS = [
     ("Aseguradora", lambda c: c.aseguradora or "No"),
 ]
 ANCHOS = [48, 30, 54, 76, 26, 48, 78, 86, 82, 70, 42, 64, 60]  # PDF horizontal: suman ≤ 782 pt
+
+# Con alguna cancelada se agrega el motivo; las demás columnas se angostan para seguir cabiendo en 782 pt.
+COLUMNAS_CON_MOTIVO = COLUMNAS + [("Motivo de cancelación", lambda c: c.motivoCancelacion or "")]
+ANCHOS_CON_MOTIVO = [48, 30, 50, 66, 26, 44, 66, 64, 60, 62, 42, 66, 56, 102]  # mínimos medidos: "PROGRAMADA" 64, "Colecistectomía" 63
+
+
+def columnas_cirugias(cirugias) -> tuple[list, list]:
+    """La columna "Motivo de cancelación" solo aparece si en el reporte hay alguna cirugía cancelada."""
+    if any(c.estatus == CANCELADA for c in cirugias):
+        return COLUMNAS_CON_MOTIVO, ANCHOS_CON_MOTIVO
+    return COLUMNAS, ANCHOS
 
 COLUMNAS_BITACORA = [
     ("Fecha", lambda b: b.fecha.strftime("%d/%m/%Y")),
@@ -127,7 +139,10 @@ def generar_pdf(filas, titulo: str, columnas=COLUMNAS, anchos=ANCHOS) -> bytes:
 
 
 def respuesta_archivo(filas, formato: str, titulo: str, nombre: str,
-                      columnas=COLUMNAS, anchos=ANCHOS, hoja: str = "Cirugías") -> Response:
+                      columnas=None, anchos=None, hoja: str = "Cirugías") -> Response:
+    """Sin `columnas`, las filas son cirugías y las columnas se eligen con columnas_cirugias()."""
+    if columnas is None:
+        columnas, anchos = columnas_cirugias(filas)
     contenido = (generar_pdf(filas, titulo, columnas, anchos) if formato == "pdf"
                  else generar_xlsx(filas, titulo, columnas, hoja))
     return Response(

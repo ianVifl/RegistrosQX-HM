@@ -95,10 +95,11 @@ def test_cambio_de_rol_aplica_de_inmediato(sesion, db, crear):
 def test_sin_sesion_todo_da_401(anonimo):
     assert anonimo.get("/cirugias").status_code == 401
     assert anonimo.post("/cirugias", json={}).status_code == 401
+    assert anonimo.post("/cirugias/1/cancelar", json={"motivo": "Paciente con fiebre"}).status_code == 401
     assert anonimo.get("/reportes/exportar", params={"formato": "pdf", "desde": "2026-10-20", "hasta": "2026-10-20"}).status_code == 401
 
 
-def test_capturista_crea_y_edita_pero_no_elimina(sesion, base):
+def test_capturista_crea_edita_cancela_y_reactiva(sesion, base):
     c = sesion("andrea")
     r = c.post("/cirugias", json=base)
     assert r.status_code == 201
@@ -107,7 +108,8 @@ def test_capturista_crea_y_edita_pero_no_elimina(sesion, base):
     assert c.put(f"/cirugias/{id_}", json={**base, "estatus": "PROGRAMADA", "edad": 46}).status_code == 200
     assert c.patch(f"/cirugias/{id_}/estatus", json={"estatus": "EN PROGRESO"}).status_code == 200
     assert c.get(f"/cirugias/{id_}/exportar", params={"formato": "pdf"}).status_code == 200
-    assert c.delete(f"/cirugias/{id_}").status_code == 403
+    assert c.post(f"/cirugias/{id_}/cancelar", json={"motivo": "Paciente con fiebre"}).status_code == 200
+    assert c.post(f"/cirugias/{id_}/reactivar").status_code == 200
 
 
 def test_visualizador_solo_consulta(sesion, crear, base):
@@ -118,7 +120,8 @@ def test_visualizador_solo_consulta(sesion, crear, base):
     assert c.post("/cirugias", json=base).status_code == 403
     assert c.put(f"/cirugias/{id_}", json={**base, "estatus": "PROGRAMADA"}).status_code == 403
     assert c.patch(f"/cirugias/{id_}/estatus", json={"estatus": "FINALIZADA"}).status_code == 403
-    assert c.delete(f"/cirugias/{id_}").status_code == 403
+    assert c.post(f"/cirugias/{id_}/cancelar", json={"motivo": "Paciente con fiebre"}).status_code == 403
+    assert c.post(f"/cirugias/{id_}/reactivar").status_code == 403
     assert c.get(f"/cirugias/{id_}/exportar", params={"formato": "pdf"}).status_code == 403
     assert c.get("/reportes/exportar", params={"formato": "pdf", "desde": "2026-10-20", "hasta": "2026-10-20"}).status_code == 403
 

@@ -5,7 +5,11 @@ from typing import Annotated, Generic, TypeVar
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 
+CANCELADA = "CANCELADA"
+
+
 class EstatusCirugia(str, Enum):
+    """Estatus que se pueden asignar al editar. CANCELADA no está: solo se llega con /cancelar, que exige motivo."""
     PROGRAMADA = "PROGRAMADA"
     EN_PROGRESO = "EN PROGRESO"
     FINALIZADA = "FINALIZADA"
@@ -64,6 +68,15 @@ class EstatusUpdate(BaseModel):
     model_config = ConfigDict(use_enum_values=True)
 
 
+class CancelarIn(BaseModel):
+    motivo: str = Field(min_length=8, max_length=500)
+
+    @field_validator("motivo", mode="before")
+    @classmethod
+    def limpiar_espacios(cls, v):
+        return v.strip() if isinstance(v, str) else v  # "        " no cuenta como 8 caracteres
+
+
 class CirugiaOut(BaseModel):
     id: int
     nombrePaciente: str | None = None
@@ -78,6 +91,7 @@ class CirugiaOut(BaseModel):
     aseguradora: str | None = "No"
     serviciosEspeciales: str | None = None
     diagnostico: str | None = None
+    motivoCancelacion: str | None = None
     fechaDeRegistro: datetime
 
     model_config = ConfigDict(from_attributes=True)

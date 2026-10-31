@@ -29,7 +29,8 @@ cp .env.example .env
 | Ver Registro y Administración | ✅ | ✅ | ❌ |
 | Crear y editar cirugías | ✅ | ✅ | ❌ |
 | Cambiar estatus | ✅ | ✅ | ❌ |
-| **Eliminar cirugías** | ✅ | ❌ | ❌ |
+| **Cancelar y reactivar cirugías** (con motivo) | ✅ | ✅ | ❌ |
+| Eliminar cirugías | ❌ | ❌ | ❌ |
 | Buscar en el historial | ✅ | ✅ | ❌ |
 | Descargar en PDF (individual, día, semana, mes) | ✅ | ✅ | ❌ |
 | **Descargar en XLSX** (individual, día, semana, mes) | ✅ | ❌ | ❌ |

@@ -8,7 +8,7 @@ import { vacio } from "./components.js";
 
 const ROLES = { ADMIN: "Administrador", CAPTURISTA: "Capturista", VISUALIZADOR: "Visualizador" };
 const ACCIONES = {
-  CREAR: "Creó", EDITAR: "Editó", CAMBIAR_ESTATUS: "Cambió estatus", ELIMINAR: "Eliminó",
+  CREAR: "Creó", EDITAR: "Editó", CAMBIAR_ESTATUS: "Cambió estatus", ELIMINAR: "Eliminó", CANCELAR: "Canceló", REACTIVAR: "Reactivó",
   ACTIVAR: "Activó", DESACTIVAR: "Desactivó", RESTABLECER_PASSWORD: "Restableció contraseña",
 };
 const ENTIDADES = { CIRUGIA: "Cirugía", USUARIO: "Usuario" };

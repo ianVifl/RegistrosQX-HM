@@ -51,7 +51,8 @@ export const API = {
   buscar: (q, pagina = 1, tamano = 20) => peticion(`/cirugias/buscar?${consulta({ q, pagina, tamano })}`),
   crear: datos => peticion("/cirugias", { method: "POST", body: cuerpo(datos) }),
   modificar: (id, datos) => peticion(`/cirugias/${id}`, { method: "PUT", body: cuerpo(datos) }),
-  eliminar: id => peticion(`/cirugias/${id}`, { method: "DELETE" }),
+  cancelar: (id, motivo) => peticion(`/cirugias/${id}/cancelar`, { method: "POST", body: cuerpo({ motivo }) }),
+  reactivar: id => peticion(`/cirugias/${id}/reactivar`, { method: "POST" }),
 
   /** Descarga individual (id) o de un rango de fechas (desde/hasta). */
   descargar(formato, { id, desde, hasta }) {

@@ -31,6 +31,7 @@ main{padding:22px 28px 50px}
 .s-prog{background:var(--green-soft);color:var(--green)}.s-prog::before{animation:bl 1.6s infinite}
 .s-esp{background:var(--blue-soft);color:var(--blue)}
 .s-fin{background:var(--gray-soft);color:var(--gray)}
+.s-can{background:color-mix(in srgb,var(--red) 13%,transparent);color:var(--red)}
 .seg{font-weight:600;font-size:12.5px;padding:3px 10px;border-radius:8px;white-space:nowrap}
 .seg-no{background:var(--amber-soft);color:var(--amber)}.seg-si{background:var(--violet-soft);color:var(--violet)}
 .lbl{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:2px}
@@ -38,7 +39,7 @@ main{padding:22px 28px 50px}
 @keyframes bl{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.pill::before{animation:none!important}}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px}
-.c-prog{border-color:var(--green);box-shadow:inset 5px 0 0 var(--green)}.c-esp{box-shadow:inset 5px 0 0 var(--blue)}.c-fin{box-shadow:inset 5px 0 0 var(--gray);opacity:.8}
+.c-prog{border-color:var(--green);box-shadow:inset 5px 0 0 var(--green)}.c-esp{box-shadow:inset 5px 0 0 var(--blue)}.c-fin{box-shadow:inset 5px 0 0 var(--gray);opacity:.8}.c-can{box-shadow:inset 5px 0 0 var(--red);opacity:.75}
 .big{font-size:20px;font-weight:800;line-height:1.2}.t-q{font-weight:800;color:var(--accent)}.mut{color:var(--muted);font-size:13px}
 [hidden]{display:none!important}
 

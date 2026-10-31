@@ -1,26 +1,35 @@
 import { estado, lunes, mesReporte, esAdmin } from "../state.js";
 import { IC } from "../icons.js";
-import { esc, hm, inicio, agruparPorDia, nombreDia, rangoSemana, sumarDias, ESTATUS, MESES, PRIMER_ANIO, rangoMes } from "../utils.js";
+import { esc, hm, inicio, agruparPorDia, nombreDia, rangoSemana, sumarDias, ESTATUS, MESES, PRIMER_ANIO, rangoMes, realizadas, infoEstatus } from "../utils.js";
 import { pill, seg, asegurada, kpi, vacio, leyenda, pager, botonesDescarga, datosPaciente } from "../components.js";
 
 const SIN_DATOS = vacio("No hay cirugías en esta semana.");
 const semana = () => ({ desde: lunes(), hasta: sumarDias(lunes(), 6) });
 
-/* ---------- Estadísticas de la semana (se calculan con la lista ya cargada) ---------- */
-const conteo = campo => estado.datos.reduce((m, r) => ({ ...m, [r[campo]]: (m[r[campo]] || 0) + 1 }), {});
-const promedio = () => Math.round(estado.datos.reduce((s, r) => s + r.duracionEstimada, 0) / (estado.datos.length || 1));
-const kpis = () => `<div class="kpis">${kpi(estado.datos.length, "cirugías en la semana")}${kpi(`${promedio()} min`, "duración promedio")}
-  ${kpi(`${Math.round(estado.datos.filter(asegurada).length / (estado.datos.length || 1) * 100)}%`, "con aseguradora")}
-  ${kpi(estado.datos.filter(r => r.estatus === "FINALIZADA").length, "finalizadas")}</div>`;
-const barras = (mapa, color, nombre = k => k) => `<div class="bars">${Object.entries(mapa).map(([k, v]) =>
-  `<div><span>${esc(nombre(k))}</span><span class="bar"><i style="width:${v / estado.datos.length * 100}%;background:${color}"></i></span><b>${v}</b></div>`).join("")}</div>`;
-const graficas = () => `<div class="card panel"><h2>Por estatus</h2>${barras(conteo("estatus"), "var(--brand)", k => ESTATUS[k]?.txt ?? k)}</div>
-  <div class="card panel"><h2>Por quirófano</h2>${barras(conteo("quirofano"), "var(--accent)")}</div>`;
+/* ---------- Estadísticas de la semana (se calculan con la lista ya cargada) ----------
+   Los indicadores cuentan solo las cirugías que sucedieron; las canceladas aparecen únicamente en "Por estatus". */
+const conteo = (lista, campo) => lista.reduce((m, r) => ({ ...m, [r[campo]]: (m[r[campo]] || 0) + 1 }), {});
+function kpis() {
+  const lista = realizadas(estado.datos), n = lista.length || 1;
+  const promedio = Math.round(lista.reduce((s, r) => s + r.duracionEstimada, 0) / n);
+  return `<div class="kpis">${kpi(lista.length, "cirugías en la semana")}${kpi(`${promedio} min`, "duración promedio")}
+  ${kpi(`${Math.round(lista.filter(asegurada).length / n * 100)}%`, "con aseguradora")}
+  ${kpi(lista.filter(r => r.estatus === "FINALIZADA").length, "finalizadas")}</div>`;
+}
+const barras = (mapa, color, nombre = k => k) => {
+  const total = Object.values(mapa).reduce((s, v) => s + v, 0) || 1;
+  return `<div class="bars">${Object.entries(mapa).map(([k, v]) =>
+    `<div><span>${esc(nombre(k))}</span><span class="bar"><i style="width:${v / total * 100}%;background:${color}"></i></span><b>${v}</b></div>`).join("")}</div>`;
+};
+const graficas = () => `<div class="card panel"><h2>Por estatus</h2>${barras(conteo(estado.datos, "estatus"), "var(--brand)", k => ESTATUS[k]?.txt ?? k)}</div>
+  <div class="card panel"><h2>Por quirófano</h2>${barras(conteo(realizadas(estado.datos), "quirofano"), "var(--accent)")}</div>`;
+/** Procedimiento y, si se canceló, su motivo debajo. */
+const procedimiento = r => `${esc(r.procedimiento)}${r.motivoCancelacion ? `<br><span class="mut motivo-linea">Motivo: ${esc(r.motivoCancelacion)}</span>` : ""}`;
 
 /* ---------- Listado agrupado por día ---------- */
 const conteoTxt = n => `${n} cirugía${n > 1 ? "s" : ""}`;
 const filaTabla = r => `<div class="lr adm"><span class="t">${hm(inicio(r))}</span>
-  <span><b>${esc(r.nombrePaciente)}</b><br><span class="mut">${datosPaciente(r)}</span></span><span>${esc(r.procedimiento)}</span>
+  <span><b>${esc(r.nombrePaciente)}</b><br><span class="mut">${datosPaciente(r)}</span></span><span>${procedimiento(r)}</span>
   <span class="t-q">${esc(r.quirofano)}</span>${pill(r)}${seg(r)}
   <span style="display:flex;gap:6px">${botonesDescarga({ id: r.id }, "", r.nombrePaciente)}</span></div>`;
 
@@ -31,9 +40,9 @@ const tabla = () => !estado.datos.length ? SIN_DATOS : `<div class="lst">
 
 const tarjetas = () => !estado.datos.length ? SIN_DATOS : agruparPorDia(estado.datos).map(([d, filas]) => `<section class="dia-grupo">
   <div class="head-row"><h3>${nombreDia(d)} <span class="mut">(${conteoTxt(filas.length)})</span></h3><span class="dia-dl">${botonesDescarga({ desde: d, hasta: d }, "", nombreDia(d))}</span></div>
-  <div class="cards3">${filas.map(r => `<article class="card cm c-${r.estatus === "EN PROGRESO" ? "prog" : r.estatus === "FINALIZADA" ? "fin" : "esp"}">
+  <div class="cards3">${filas.map(r => `<article class="card cm c-${infoEstatus(r).cls}">
     <div class="r"><b>${hm(inicio(r))} ${esc(r.quirofano)}</b>${pill(r)}</div>
-    <div><b>${esc(r.procedimiento)}</b><div class="mut">${esc(r.nombrePaciente)} (${datosPaciente(r)})</div></div>
+    <div><b>${procedimiento(r)}</b><div class="mut">${esc(r.nombrePaciente)} (${datosPaciente(r)})</div></div>
     <div class="r">${seg(r)}<span style="display:flex;gap:6px">${botonesDescarga({ id: r.id }, "", r.nombrePaciente)}</span></div></article>`).join("")}</div></section>`).join("");
 
 const botonHistorico = () => esAdmin()
@@ -65,7 +74,7 @@ const buscador = () => {
 
 const fecha = r => inicio(r).toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" });
 const filaResultado = r => `<div class="lr bus"><span><b>${fecha(r)}</b><br><span class="mut">${hm(inicio(r))}</span></span>
-  <span><b>${esc(r.nombrePaciente)}</b><br><span class="mut">${datosPaciente(r)}</span></span><span>${esc(r.procedimiento)}</span>
+  <span><b>${esc(r.nombrePaciente)}</b><br><span class="mut">${datosPaciente(r)}</span></span><span>${procedimiento(r)}</span>
   <span>${esc(r.cirujano)}</span><span class="t-q">${esc(r.quirofano)}</span>${pill(r)}
   <span style="display:flex;gap:6px">${botonesDescarga({ id: r.id }, "", r.nombrePaciente)}</span></div>`;
 
@@ -87,7 +96,7 @@ function resultados() {
 const oBusqueda = vista => () => estado.busqueda ? resultados() : vista();
 
 export const admin = {
-  barra: () => `${buscador()}${leyenda()}`,
+  barra: () => `${buscador()}${leyenda({ canceladas: true })}`,
   modos: {
     1: oBusqueda(() => `${encabezado()}${kpis()}${tabla()}`),
     2: oBusqueda(() => `<div class="side"><aside class="stk"><div class="card panel">${pager(`Semana del ${rangoSemana(lunes())}`)}

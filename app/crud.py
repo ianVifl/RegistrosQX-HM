@@ -7,6 +7,7 @@ from sqlalchemy.orm import Query, Session
 from app import bitacora, config
 from app.bitacora import CAMPOS_CIRUGIA, CAMPOS_USUARIO
 from app.models import Bitacora, Cirugia, Usuario
+from app.schemas import CANCELADA
 
 
 def paginar(consulta: Query, pagina: int, tamano: int) -> dict:
@@ -110,14 +111,14 @@ def buscarTraslape(
 
     Dos intervalos se traslapan si A.inicio < B.fin y A.fin > B.inicio. La duración máxima
     es 720 min, así que basta traer las que empezaron en las 24 h previas y comparar el fin
-    en Python. Las FINALIZADAS no cuentan: el quirófano ya quedó libre.
+    en Python. Las FINALIZADAS y CANCELADAS no cuentan: el quirófano ya quedó (o quedará) libre.
     """
     fin = inicio + timedelta(minutes=duracion)
     consulta = db.query(Cirugia).filter(
         Cirugia.quirofano == quirofano,
         Cirugia.fechaCirugia < fin,
         Cirugia.fechaCirugia > inicio - timedelta(days=1),
-        Cirugia.estatus != "FINALIZADA",
+        Cirugia.estatus.notin_(("FINALIZADA", CANCELADA)),
     )
     if excluir_id is not None:
         consulta = consulta.filter(Cirugia.id != excluir_id)
@@ -222,13 +223,27 @@ def finalizarVencidas(db: Session, ahora: datetime) -> int:
     return cambiadas
 
 
-def eliminarRegistroCirugia(db: Session, cirugia_id: int, autor: Usuario | None = None) -> Cirugia | None:
-    cirugia = db.get(Cirugia, cirugia_id)
-    if cirugia:
-        # La bitácora guarda qué se borró: es la única copia que queda
-        bitacora.registrar(db, autor, "ELIMINAR", "CIRUGIA", cirugia.id, bitacora.instantanea(cirugia, CAMPOS_CIRUGIA))
-        db.delete(cirugia)
-        db.commit()
+def cancelarCirugia(db: Session, cirugia: Cirugia, motivo: str, autor: Usuario) -> Cirugia:
+    """Las cirugías no se borran: quedan CANCELADAS con su motivo y siguen en los reportes."""
+    bitacora.registrar(db, autor, "CANCELAR", "CIRUGIA", cirugia.id,
+                       {"estatus": [cirugia.estatus, CANCELADA], "motivoCancelacion": motivo})
+    cirugia.estatus = CANCELADA
+    cirugia.motivoCancelacion = motivo
+    _marcar_actualizacion(cirugia, autor)
+    db.commit()
+    db.refresh(cirugia)
+    return cirugia
+
+
+def reactivarCirugia(db: Session, cirugia: Cirugia, autor: Usuario) -> Cirugia:
+    """Vuelve a PROGRAMADA; si su hora ya llegó hoy, el scheduler la pasa a EN PROGRESO. El motivo queda en la bitácora."""
+    bitacora.registrar(db, autor, "REACTIVAR", "CIRUGIA", cirugia.id,
+                       {"estatus": [CANCELADA, "PROGRAMADA"], "motivoCancelacion": [cirugia.motivoCancelacion, None]})
+    cirugia.estatus = "PROGRAMADA"
+    cirugia.motivoCancelacion = None
+    _marcar_actualizacion(cirugia, autor)
+    db.commit()
+    db.refresh(cirugia)
     return cirugia
 
 

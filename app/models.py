@@ -23,6 +23,7 @@ class Cirugia(Base):
     aseguradora = Column(String(255), nullable=True, default="Sin aseguradora")
     serviciosEspeciales = Column(Text, nullable=True)
     diagnostico = Column(Text, nullable=True)
+    motivoCancelacion = Column(Text, nullable=True)  # solo mientras estatus = CANCELADA
     creadoPorId = Column(Integer, ForeignKey("usuarios.id", name="fk_cirugias_creado_por"), nullable=True)
     actualizadoPorId = Column(Integer, ForeignKey("usuarios.id", name="fk_cirugias_actualizado_por"), nullable=True)
     actualizadoEn = Column(DateTime, nullable=True)

@@ -59,7 +59,13 @@ export const ESTATUS = {
   PROGRAMADA: { cls: "esp", txt: "En espera" },
   "EN PROGRESO": { cls: "prog", txt: "En progreso" },
   FINALIZADA: { cls: "fin", txt: "Finalizada" },
+  CANCELADA: { cls: "can", txt: "Cancelada" },
 };
+export const CANCELADA = "CANCELADA";
+export const MOTIVO_MIN = 8;
+export const MOTIVO_MAX = 500;
+/** Las canceladas se siguen mostrando, pero no cuentan como cirugías que sucedieron. */
+export const realizadas = lista => lista.filter(r => r.estatus !== CANCELADA);
 export const infoEstatus = r => ESTATUS[r.estatus] ?? ESTATUS.PROGRAMADA;
 
 export const SEXO = { FEMENINO: "Femenino", MASCULINO: "Masculino" };

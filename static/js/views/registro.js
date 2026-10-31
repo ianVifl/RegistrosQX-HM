@@ -1,7 +1,7 @@
-import { estado, lunes, esAdmin } from "../state.js";
+import { estado, lunes } from "../state.js";
 import { IC } from "../icons.js";
-import { esc, hm, inicio, agruparPorDia, nombreDia, rangoSemana } from "../utils.js";
-import { pill, seg, vacio, formulario, pager, datosPaciente } from "../components.js";
+import { esc, hm, inicio, agruparPorDia, nombreDia, rangoSemana, CANCELADA } from "../utils.js";
+import { pill, seg, vacio, formulario, pager, datosPaciente, motivo } from "../components.js";
 
 const paginador = () => pager(`Semana del ${rangoSemana(lunes())}`);
 const cabecera = () => `<div class="head-row"><h2>Registros de la semana</h2>${paginador()}</div>`;
@@ -18,11 +18,19 @@ const fila = r => {
     <span><b>${esc(r.nombrePaciente)}</b><br><span class="mut">${datosPaciente(r)}</span></span>
     <span>${esc(r.procedimiento)}</span><span class="t-q">${esc(r.quirofano)}</span>${pill(r)}${seg(r)}
     <button class="btn sm ic" data-a="exp" data-id="${r.id}" aria-expanded="${abierta}" aria-label="Expandir para editar">${IC.chev}</button></div>`
-    + (abierta ? `<div class="ex">${formulario("x", r, { edicion: true })}
-      <div class="acts"><button class="btn pri sm" data-a="guardar" data-id="${r.id}">Guardar cambios</button>
-      <button class="btn sm" data-a="exp" data-id="${r.id}">Cancelar</button>
-      ${esAdmin() ? `<button class="btn sm dng" data-a="eliminar" data-id="${r.id}">Eliminar</button>` : ""}</div></div>` : "");
+    + (abierta ? `<div class="ex">${r.estatus === CANCELADA ? detalleCancelada(r) : edicion(r)}</div>` : "");
 };
+
+const edicion = r => `${formulario("x", r, { edicion: true })}
+  <div class="acts"><button class="btn pri sm" data-a="guardar" data-id="${r.id}">Guardar cambios</button>
+  <button class="btn sm" data-a="exp" data-id="${r.id}">Cerrar</button>
+  <button class="btn sm dng" data-a="cancelar" data-id="${r.id}">Cancelar cirugía</button></div>`;
+
+/** Una cancelada no se edita: se ve el motivo y se puede reactivar. */
+const detalleCancelada = r => `${motivo(r)}
+  <p class="mut">Esta cirugía está cancelada. Para modificarla, primero reactívala.</p>
+  <div class="acts"><button class="btn pri sm" data-a="reactivar" data-id="${r.id}">Reactivar</button>
+  <button class="btn sm" data-a="exp" data-id="${r.id}">Cerrar</button></div>`;
 
 /** Registros de la semana agrupados por día, cada día con sus cirugías por hora. */
 const lista = () => {

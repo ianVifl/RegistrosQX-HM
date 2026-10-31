@@ -3,7 +3,7 @@ import { estado, diaDash, lunes } from "./state.js";
 import { API } from "./api.js";
 import { $, esc, pad, sumarDias, lunesDe } from "./utils.js";
 import { leerFormulario } from "./components.js";
-import { toast, confirmar } from "./ui.js";
+import { toast, confirmar, pedirMotivo } from "./ui.js";
 import { cargar, render } from "./app.js";
 
 const buscar = id => estado.datos.find(r => r.id === id);
@@ -51,11 +51,19 @@ const acciones = {
     if (!await confirmar({ titulo: "Guardar cambios", mensaje: `Se actualizará el registro de <b>${nombre}</b>.`, boton: "Guardar" })) return;
     await ejecutar(() => API.modificar(id, datos), "Cambios guardados", () => { estado.abierto = null; });
   },
-  async eliminar(b) {
+  async cancelar(b) {
     const id = Number(b.dataset.id);
     const nombre = esc(buscar(id)?.nombrePaciente ?? "este registro");
-    if (!await confirmar({ titulo: "Eliminar registro", mensaje: `Se eliminará el registro de <b>${nombre}</b>. Esta acción no se puede deshacer.`, boton: "Eliminar", peligro: true })) return;
-    await ejecutar(() => API.eliminar(id), "Registro eliminado", () => { estado.abierto = null; });
+    const motivo = await pedirMotivo({ titulo: "Cancelar cirugía",
+      mensaje: `La cirugía de <b>${nombre}</b> quedará cancelada y su quirófano libre. Podrás reactivarla después.` });
+    if (motivo === null) return;
+    await ejecutar(() => API.cancelar(id, motivo), "Cirugía cancelada", () => { estado.abierto = null; });
+  },
+  async reactivar(b) {
+    const id = Number(b.dataset.id);
+    const nombre = esc(buscar(id)?.nombrePaciente ?? "este registro");
+    if (!await confirmar({ titulo: "Reactivar cirugía", mensaje: `La cirugía de <b>${nombre}</b> volverá a quedar <b>En espera</b> en su horario original.`, boton: "Reactivar" })) return;
+    await ejecutar(() => API.reactivar(id), "Cirugía reactivada", () => { estado.abierto = null; });
   },
 
   dl(b) { const { f, id, desde, hasta } = b.dataset; API.descargar(f, { id, desde, hasta }); },

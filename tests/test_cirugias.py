@@ -105,17 +105,18 @@ def test_cambiar_estatus(client, crear):
     assert client.patch(f"/cirugias/{id_}/estatus", json={"estatus": "CANCELADA"}).status_code == 422
 
 
-def test_eliminar(client, crear):
+def test_ya_no_se_puede_eliminar(client, crear):
     id_ = crear().json()["id"]
 
-    assert client.delete(f"/cirugias/{id_}").status_code == 204
-    assert client.get(f"/cirugias/{id_}").status_code == 404
+    assert client.delete(f"/cirugias/{id_}").status_code == 405  # ni el admin: las cirugías se cancelan
+    assert client.get(f"/cirugias/{id_}").status_code == 200
 
 
 @pytest.mark.parametrize("metodo, ruta, cuerpo", [
     ("get", "/cirugias/999", None),
-    ("delete", "/cirugias/999", None),
     ("patch", "/cirugias/999/estatus", {"estatus": "FINALIZADA"}),
+    ("post", "/cirugias/999/cancelar", {"motivo": "Paciente con fiebre"}),
+    ("post", "/cirugias/999/reactivar", None),
 ])
 def test_cirugia_inexistente_da_404(client, metodo, ruta, cuerpo):
     kwargs = {"json": cuerpo} if cuerpo else {}

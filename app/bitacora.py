@@ -20,6 +20,7 @@ ETIQUETAS = {
     "procedimiento": "Procedimiento", "duracionEstimada": "Duración (min)", "cirujano": "Cirujano",
     "quirofano": "Quirófano", "estatus": "Estatus", "aseguradora": "Aseguradora",
     "diagnostico": "Diagnóstico", "serviciosEspeciales": "Servicios especiales",
+    "motivoCancelacion": "Motivo de cancelación",
     "usuario": "Usuario", "nombre": "Nombre", "rol": "Rol", "activo": "Activo",
 }
 
@@ -56,7 +57,7 @@ def autor(b: Bitacora) -> str:
     return f"{b.usuarioRol.lower()}:{b.usuarioNombre.replace(' ', '_')}"
 
 
-_ORDEN = {campo: i for i, campo in enumerate(CAMPOS_CIRUGIA + CAMPOS_USUARIO)}
+_ORDEN = {campo: i for i, campo in enumerate(CAMPOS_CIRUGIA + ["motivoCancelacion"] + CAMPOS_USUARIO)}
 
 
 def resumen(b: Bitacora) -> str:

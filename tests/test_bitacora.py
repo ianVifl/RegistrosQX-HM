@@ -43,16 +43,22 @@ def test_guardar_sin_cambios_no_registra_nada(client, crear, base):
     assert [m["accion"] for m in _movimientos(client)] == ["CREAR"]
 
 
-def test_cambio_de_estatus_y_eliminacion(client, crear):
+def test_cambio_de_estatus_cancelacion_y_reactivacion(client, sesion, crear):
     id_ = crear().json()["id"]
     client.patch(f"/cirugias/{id_}/estatus", json={"estatus": "EN PROGRESO"})
-    client.delete(f"/cirugias/{id_}")
+    sesion("andrea").post(f"/cirugias/{id_}/cancelar", json={"motivo": "Paciente con fiebre"})
+    client.post(f"/cirugias/{id_}/reactivar")
 
-    eliminar, estatus, _ = _movimientos(client)
+    reactivar, cancelar, estatus, _ = _movimientos(client)
     assert estatus["detalle"] == {"estatus": ["PROGRAMADA", "EN PROGRESO"]}
-    assert eliminar["accion"] == "ELIMINAR"
-    assert eliminar["detalle"]["nombrePaciente"] == "Ana López"  # lo borrado queda en la bitácora
-    assert eliminar["autor"] == "admin:Admin_Principal"
+    assert cancelar["accion"] == "CANCELAR"
+    assert cancelar["autor"] == "capturista:Andrea_Villanueva"
+    assert cancelar["detalle"] == {"estatus": ["EN PROGRESO", "CANCELADA"], "motivoCancelacion": "Paciente con fiebre"}
+    assert cancelar["resumen"] == "Estatus: EN PROGRESO → CANCELADA; Motivo de cancelación: Paciente con fiebre"
+    assert reactivar["accion"] == "REACTIVAR"
+    assert reactivar["autor"] == "admin:Admin_Principal"
+    # el motivo deja de estar en la cirugía, pero queda en la bitácora
+    assert reactivar["detalle"] == {"estatus": ["CANCELADA", "PROGRAMADA"], "motivoCancelacion": ["Paciente con fiebre", None]}
 
 
 def test_scheduler_registra_como_sistema(db, crear, client):

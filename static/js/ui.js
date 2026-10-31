@@ -1,4 +1,4 @@
-import { $, esc } from "./utils.js";
+import { $, esc, MOTIVO_MIN, MOTIVO_MAX } from "./utils.js";
 
 /* ---------- Avisos (toasts) ---------- */
 const MAX_AVISOS = 4;
@@ -40,6 +40,7 @@ export function toast(mensaje, error = false) {
 const ICONOS_DLG = {
   editar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
   peligro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
+  cancelar: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>',
 };
 
 /** Cuadro de confirmación. Resuelve true si el usuario confirma. `mensaje` admite HTML ya escapado. */
@@ -52,6 +53,32 @@ export function confirmar({ titulo, mensaje, boton = "Confirmar", peligro = fals
     <button class="btn ${peligro ? "fill-dng" : "pri"}" value="si" autofocus>${esc(boton)}</button></div></form>`;
   return new Promise(resolver => {
     d.onclose = () => resolver(d.returnValue === "si"); // Esc cierra con returnValue vacío
+    d.showModal();
+  });
+}
+
+/** Pide el motivo de una cancelación. Resuelve el texto (sin espacios en los extremos) o null si se cierra. */
+export function pedirMotivo({ titulo, mensaje, boton = "Cancelar cirugía" }) {
+  const d = $("confirmar");
+  d.innerHTML = `<form method="dialog" class="dlg peligro">
+    <span class="dlg-ic">${ICONOS_DLG.cancelar}</span>
+    <h2>${esc(titulo)}</h2><p>${mensaje}</p>
+    <label class="motivo-lbl" for="motivo">Motivo de la cancelación</label>
+    <textarea id="motivo" rows="3" maxlength="${MOTIVO_MAX}" placeholder="Ej. El paciente presentó fiebre y se reprogramará" autofocus></textarea>
+    <span class="motivo-cnt" id="motivoCnt" aria-live="polite"></span>
+    <div class="acts"><button class="btn" value="no">Volver</button>
+    <button class="btn fill-dng" value="si" id="motivoOk">${esc(boton)}</button></div></form>`;
+  const texto = $("motivo"), ok = $("motivoOk"), cnt = $("motivoCnt");
+  const revisar = () => {
+    const n = texto.value.trim().length;
+    ok.disabled = n < MOTIVO_MIN;
+    cnt.textContent = n < MOTIVO_MIN ? `Mínimo ${MOTIVO_MIN} caracteres (${n}/${MOTIVO_MIN})` : `${n}/${MOTIVO_MAX}`;
+  };
+  texto.oninput = revisar;
+  revisar();
+  return new Promise(resolver => {
+    d.onclose = () => resolver(d.returnValue === "si" ? texto.value.trim() : null);
+    d.returnValue = "";
     d.showModal();
   });
 }

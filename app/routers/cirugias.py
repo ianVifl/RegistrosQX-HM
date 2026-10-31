@@ -7,7 +7,7 @@ from app import crud, exports, models, seguridad
 from app.config import TZ
 from app.database import get_db
 from app.realtime import manager
-from app.schemas import CirugiaCreate, CirugiaOut, CirugiaUpdate, EstatusUpdate, Pagina
+from app.schemas import CANCELADA, CancelarIn, CirugiaCreate, CirugiaOut, CirugiaUpdate, EstatusUpdate, Pagina
 from app.validaciones import validar_rango
 
 router = APIRouter(prefix="/cirugias", tags=["cirugias"])
@@ -15,6 +15,19 @@ router = APIRouter(prefix="/cirugias", tags=["cirugias"])
 
 def _no_encontrada() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, "No se encontró la cirugía")
+
+
+def _obtener(db: Session, cirugia_id: int) -> models.Cirugia:
+    cirugia = crud.obtenerRegistroCirugiaPorId(db, cirugia_id)
+    if cirugia is None:
+        raise _no_encontrada()
+    return cirugia
+
+
+def _no_cancelada(cirugia: models.Cirugia) -> None:
+    """Una cancelada es de solo lectura hasta reactivarla: no se editan datos de algo que no sucedió."""
+    if cirugia.estatus == CANCELADA:
+        raise HTTPException(status.HTTP_409_CONFLICT, "La cirugía está cancelada; reactívala para modificarla")
 
 
 def _validar_traslape(db: Session, datos: CirugiaCreate, excluir_id: int | None = None) -> None:
@@ -72,10 +85,7 @@ def buscar_cirugias(
 
 @router.get("/{cirugia_id}", response_model=CirugiaOut, dependencies=[Depends(seguridad.cualquier_rol)])
 def obtener_cirugia(cirugia_id: int, db: Session = Depends(get_db)) -> models.Cirugia:
-    cirugia = crud.obtenerRegistroCirugiaPorId(db, cirugia_id)
-    if cirugia is None:
-        raise _no_encontrada()
-    return cirugia
+    return _obtener(db, cirugia_id)
 
 
 @router.put("/{cirugia_id}", response_model=CirugiaOut)
@@ -86,10 +96,9 @@ def modificar_cirugia(
     db: Session = Depends(get_db),
     usuario: models.Usuario = Depends(seguridad.editor),
 ) -> models.Cirugia:
+    _no_cancelada(_obtener(db, cirugia_id))
     _validar_traslape(db, datos, excluir_id=cirugia_id)
     cirugia = crud.modificarRegistroCirugia(db, cirugia_id, **datos.model_dump(), autor=usuario)
-    if cirugia is None:
-        raise _no_encontrada()
     background.add_task(manager.broadcast, "cambio")
     return cirugia
 
@@ -102,24 +111,43 @@ def cambiar_estatus(
     db: Session = Depends(get_db),
     usuario: models.Usuario = Depends(seguridad.editor),
 ) -> models.Cirugia:
+    _no_cancelada(_obtener(db, cirugia_id))
     cirugia = crud.cambiarEstatusCirugia(db, cirugia_id, datos.estatus, autor=usuario)
-    if cirugia is None:
-        raise _no_encontrada()
     background.add_task(manager.broadcast, "cambio")
     return cirugia
 
 
-@router.delete("/{cirugia_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
-def eliminar_cirugia(
+@router.post("/{cirugia_id}/cancelar", response_model=CirugiaOut)
+def cancelar_cirugia(
+    cirugia_id: int,
+    datos: CancelarIn,
+    background: BackgroundTasks,
+    db: Session = Depends(get_db),
+    usuario: models.Usuario = Depends(seguridad.editor),
+) -> models.Cirugia:
+    """Las cirugías no se eliminan: se cancelan con motivo y siguen apareciendo en los reportes."""
+    cirugia = _obtener(db, cirugia_id)
+    if cirugia.estatus == CANCELADA:
+        raise HTTPException(status.HTTP_409_CONFLICT, "La cirugía ya está cancelada")
+    cirugia = crud.cancelarCirugia(db, cirugia, datos.motivo, autor=usuario)
+    background.add_task(manager.broadcast, "cambio")
+    return cirugia
+
+
+@router.post("/{cirugia_id}/reactivar", response_model=CirugiaOut)
+def reactivar_cirugia(
     cirugia_id: int,
     background: BackgroundTasks,
     db: Session = Depends(get_db),
-    usuario: models.Usuario = Depends(seguridad.solo_admin),
-) -> Response:
-    if crud.eliminarRegistroCirugia(db, cirugia_id, autor=usuario) is None:
-        raise _no_encontrada()
+    usuario: models.Usuario = Depends(seguridad.editor),
+) -> models.Cirugia:
+    cirugia = _obtener(db, cirugia_id)
+    if cirugia.estatus != CANCELADA:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Solo se puede reactivar una cirugía cancelada")
+    _validar_traslape(db, cirugia, excluir_id=cirugia.id)  # mientras estuvo cancelada, alguien pudo ocupar su horario
+    cirugia = crud.reactivarCirugia(db, cirugia, autor=usuario)
     background.add_task(manager.broadcast, "cambio")
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return cirugia
 
 
 @router.get("/{cirugia_id}/exportar")
@@ -128,9 +156,7 @@ def exportar_cirugia(
     formato: str = Depends(seguridad.formato_permitido),
     db: Session = Depends(get_db),
 ) -> Response:
-    cirugia = crud.obtenerRegistroCirugiaPorId(db, cirugia_id)
-    if cirugia is None:
-        raise _no_encontrada()
+    cirugia = _obtener(db, cirugia_id)
     return exports.respuesta_archivo(
         [cirugia], formato, f"Cirugía de {cirugia.nombrePaciente}", f"cirugia_{cirugia.id}"
     )
