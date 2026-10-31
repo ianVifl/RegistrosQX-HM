@@ -24,6 +24,16 @@ export const rangoSemana = lunes => {
 };
 export const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
+/* ---------- Meses (reporte mensual) ---------- */
+export const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+export const PRIMER_ANIO = 2026; // año en que el sistema empezó a registrar cirugías
+/** "2026-10" -> { desde: "2026-10-01", hasta: "2026-10-31" }. El día 0 del mes siguiente es el último de este. */
+export const rangoMes = mes => {
+  const [a, m] = mes.split("-").map(Number);
+  return { desde: `${mes}-01`, hasta: ymd(new Date(a, m, 0)) };
+};
+
 /* ---------- Cirugías ---------- */
 export const inicio = r => new Date(r.fechaCirugia);
 export const fin = r => new Date(inicio(r).getTime() + r.duracionEstimada * 60000);

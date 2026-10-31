@@ -10,7 +10,7 @@ Un sistema web para **programar las cirugías de los quirófanos y ver en tiempo
 |---|---|
 | **Registro** | Dar de alta una cirugía (paciente, edad, sexo, procedimiento, cirujano, quirófano, fecha, duración, aseguradora, diagnóstico y servicios especiales) y editar las de la semana. |
 | **Dashboard** | Ver las cirugías del día: cuáles están **en progreso** (con barra de avance) y cuáles **en espera**. Tiene modo pantalla completa para la TV. |
-| **Administración** | Resumen de la semana (totales, duración promedio, por quirófano), buscar cirugías de cualquier fecha y descargar reportes en PDF o Excel. |
+| **Administración** | Resumen de la semana (totales, duración promedio, por quirófano), buscar cirugías de cualquier fecha y descargar reportes del día, la semana o cualquier mes (PDF; Excel solo el administrador). |
 | **Usuarios** (solo admin) | Crear y administrar las cuentas, y consultar o descargar la **bitácora** de movimientos. |
 
 **Cosas que el sistema hace solo:**
@@ -28,7 +28,8 @@ Un sistema web para **programar las cirugías de los quirófanos y ver en tiempo
 - **Como capturista**, quiero corregir los datos de una cirugía ya registrada, para mantener la información al día.
 - **Como personal de quirófano**, quiero ver en la TV qué cirugías están en curso y cuáles siguen, para organizarme sin preguntar.
 - **Como administrador**, quiero buscar las cirugías de un paciente o de un cirujano en todo el historial, para consultar sus antecedentes.
-- **Como administrador**, quiero descargar reportes del día, la semana o el histórico completo, para entregarlos o archivarlos.
+- **Como administrador**, quiero descargar reportes del día, la semana, el mes o el histórico completo, en PDF o Excel, para entregarlos o archivarlos.
+- **Como capturista**, quiero descargar en PDF el reporte de un día, una semana o un mes, para entregarlo impreso.
 - **Como administrador**, quiero crear cuentas y asignar roles, para que cada persona solo haga lo que le corresponde.
 - **Como administrador**, quiero ver quién registró, cambió o eliminó cada cirugía, para tener control y respaldo de la información.
 

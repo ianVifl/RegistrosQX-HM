@@ -14,10 +14,12 @@ export const estado = {
   semana: null,    // lunes de la semana mostrada en Registro y Administración
   usuario: null,   // { nombre, rol, ... } de /auth/yo
   busqueda: null,  // { q, pagina, resultado } en Administración; null = vista normal de la semana
+  mesReporte: null, // "YYYY-MM" del reporte mensual en Administración; null = el mes actual
 };
 
 export const diaDash = () => estado.diaDash ?? hoy();
 export const lunes = () => estado.semana ?? lunesDe(hoy());
+export const mesReporte = () => estado.mesReporte ?? hoy().slice(0, 7);
 
 /** Páginas por rol. El backend aplica los mismos permisos: esto solo evita mostrar lo que daría 403. */
 const PAGINAS = { ADMIN: ["reg", "dash", "adm"], CAPTURISTA: ["reg", "dash", "adm"], VISUALIZADOR: ["dash"] };

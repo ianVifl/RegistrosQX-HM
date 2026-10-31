@@ -8,3 +8,6 @@
 .dia-h .mut{color:var(--brand)}.dia-dl{margin-left:auto;display:flex;gap:6px}
 .dia-grupo{margin-top:18px}.dia-grupo .head-row{margin-bottom:10px}.dia-grupo h3{font-size:16px}
 .acciones-semana{display:flex;gap:8px;flex-wrap:wrap}
+.reporte-mes{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.reporte-mes select{font:inherit;font-size:13px;color:var(--ink);padding:6px 8px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.reporte-mes select:focus{border-color:var(--brand)}

@@ -1,5 +1,4 @@
 from datetime import date, datetime, timedelta
-from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
@@ -123,10 +122,10 @@ def eliminar_cirugia(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/{cirugia_id}/exportar", dependencies=[Depends(seguridad.editor)])
+@router.get("/{cirugia_id}/exportar")
 def exportar_cirugia(
     cirugia_id: int,
-    formato: Literal["pdf", "xlsx"],
+    formato: str = Depends(seguridad.formato_permitido),
     db: Session = Depends(get_db),
 ) -> Response:
     cirugia = crud.obtenerRegistroCirugiaPorId(db, cirugia_id)

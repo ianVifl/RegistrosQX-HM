@@ -1,6 +1,7 @@
 // Piezas de UI reutilizadas por las vistas.
 import { IC } from "./icons.js";
 import { campoFecha } from "./calendario.js";
+import { esAdmin } from "./state.js";
 import { $, esc, avance, infoEstatus, ESTATUS, SEXO, EDAD_MAX, OPCIONES_DURACION, etiquetaDuracion, ajustarDuracion } from "./utils.js";
 
 export const pill = r => {
@@ -34,8 +35,8 @@ export const pager = etiqueta => `<div class="pager" role="group" aria-label="Pa
   <button class="btn sm ic" data-a="pag" data-d="1" aria-label="Siguiente">${IC.der}</button>
   <button class="btn sm" data-a="pag-hoy">Hoy</button></div>`;
 
-/** Botones PDF/XLSX. `datos` son los data-* que leerá la acción "dl" (id, o desde/hasta). */
-export const botonesDescarga = (datos, prefijo = "", etiquetaAria = "") => ["pdf", "xlsx"].map(f =>
+/** Botones PDF/XLSX (XLSX solo para el admin). `datos` son los data-* que leerá la acción "dl" (id, o desde/hasta). */
+export const botonesDescarga = (datos, prefijo = "", etiquetaAria = "") => (esAdmin() ? ["pdf", "xlsx"] : ["pdf"]).map(f =>
   `<button class="btn sm" data-a="dl" data-f="${f}" ${Object.entries(datos).map(([k, v]) => `data-${k}="${v}"`).join(" ")}
    aria-label="Descargar ${f.toUpperCase()} ${esc(etiquetaAria)}">${IC.dl}${prefijo}${f.toUpperCase()}</button>`).join("");
 

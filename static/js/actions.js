@@ -1,7 +1,7 @@
 
 import { estado, diaDash, lunes } from "./state.js";
 import { API } from "./api.js";
-import { $, esc, sumarDias, lunesDe } from "./utils.js";
+import { $, esc, pad, sumarDias, lunesDe } from "./utils.js";
 import { leerFormulario } from "./components.js";
 import { toast, confirmar } from "./ui.js";
 import { cargar, render } from "./app.js";
@@ -89,10 +89,19 @@ const acciones = {
   },
 };
 
+// Cambios en <select> con data-c
+const cambios = {
+  mes() { estado.mesReporte = `${$("ranio").value}-${pad($("rmes").value)}`; render(); },
+};
+
 export function iniciarAcciones() {
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-a]");
     acciones[b?.dataset.a]?.(b);
+  });
+  document.addEventListener("change", e => {
+    const s = e.target.closest("[data-c]");
+    cambios[s?.dataset.c]?.(s);
   });
   // Formularios con data-f: Enter y el botón de enviar hacen lo mismo
   document.addEventListener("submit", e => {

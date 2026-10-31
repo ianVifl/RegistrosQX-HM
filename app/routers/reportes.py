@@ -1,5 +1,4 @@
 from datetime import date
-from typing import Literal
 
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
@@ -13,19 +12,18 @@ router = APIRouter(prefix="/reportes", tags=["reportes"], dependencies=[Depends(
 
 @router.get("/exportar")
 def exportar_rango(
-    formato: Literal["pdf", "xlsx"],
     desde: date,
     hasta: date,
+    formato: str = Depends(seguridad.formato_permitido),
     db: Session = Depends(get_db),
 ) -> Response:
-    """Un día (desde == hasta), una semana o cualquier rango de hasta 31 días."""
+    """Un día (desde == hasta), una semana, un mes o cualquier rango de hasta 31 días."""
     validar_rango(desde, hasta)
     cirugias = crud.obtenerCirugiasPorRango(db, desde, hasta)
-    nombre = f"cirugias_{desde.isoformat()}" + ("" if desde == hasta else f"_a_{hasta.isoformat()}")
-    return exports.respuesta_archivo(cirugias, formato, exports.titulo_rango(desde, hasta), nombre)
+    return exports.respuesta_archivo(cirugias, formato, exports.titulo_rango(desde, hasta), exports.nombre_rango(desde, hasta))
 
 
-@router.get("/historico")
+@router.get("/historico", dependencies=[Depends(seguridad.solo_admin)])
 def exportar_historico(db: Session = Depends(get_db)) -> Response:
     """Todas las cirugías registradas, de la más antigua a la más reciente, en XLSX (sin límite de fechas)."""
     hoy = config.ahora().date()

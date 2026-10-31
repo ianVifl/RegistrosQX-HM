@@ -8,8 +8,9 @@
 | Cambiar estatus | ✅ | ✅ | ❌ |
 | **Eliminar cirugías** | ✅ | ❌ | ❌ |
 | Buscar en el historial | ✅ | ✅ | ❌ |
-| Descargar PDF/XLSX (individual, día, semana) | ✅ | ✅ | ❌ |
-| Descargar histórico completo (XLSX) | ✅ | ✅ | ❌ |
+| Descargar en PDF (individual, día, semana, mes) | ✅ | ✅ | ❌ |
+| **Descargar en XLSX** (individual, día, semana, mes) | ✅ | ❌ | ❌ |
+| **Descargar histórico completo (XLSX)** | ✅ | ❌ | ❌ |
 | Gestionar usuarios | ✅ | ❌ | ❌ |
 | Ver y descargar la bitácora | ✅ | ❌ | ❌ |
 | **Duración de la sesión** | 12 h | 24 h | 30 días |
@@ -31,6 +32,8 @@
 | **Gestión de usuarios** | Crear cuentas, cambiar nombre o rol, desactivar/activar y restablecer contraseñas. Página **Usuarios**. | Admin |
 | **Bitácora** | Registro de todo lo que se crea, edita, cambia de estatus o elimina, con quién y cuándo. Se puede filtrar por fechas y descargar en PDF o XLSX (todo el historial o un periodo). Pestaña **Bitácora** en Usuarios. | Admin |
 | **Búsqueda en el historial** | Busca cirugías de cualquier fecha por nombre del paciente o del cirujano, sin importar mayúsculas ni acentos. Resultados por páginas. En **Administración**. | Admin, Capturista |
-| **Histórico completo** | Botón **Histórico completo (XLSX)** que descarga todas las cirugías registradas. En **Administración**. | Admin, Capturista |
+| **Histórico completo** | Botón **Histórico completo (XLSX)** que descarga todas las cirugías registradas. En **Administración**. | Admin |
+| **Reporte mensual** | Se elige cualquier mes y año y se descarga ese mes completo. En **Administración**. | Admin (PDF y XLSX), Capturista (PDF) |
+| **XLSX solo para el admin** | Los demás roles descargan únicamente en PDF; el servidor rechaza (403) cualquier XLSX que no pida un admin. | Admin |
 | **Datos clínicos** | Cada cirugía lleva edad y sexo (obligatorios), y diagnóstico y servicios especiales (opcionales). Se quitó el código de paciente. Aparecen en el formulario, el dashboard y los reportes. | Todos |
 | **Versiones nuevas sin borrar caché** | Al publicar una nueva versión, las pantallas (incluida la TV) la cargan al recargar la página, sin tener que borrar la caché del navegador. | Todos |

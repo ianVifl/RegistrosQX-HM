@@ -1,5 +1,6 @@
 """Contraseñas (Argon2), tokens de sesión (JWT en cookie HttpOnly) y control de acceso por rol."""
 from datetime import timedelta
+from typing import Literal
 
 import jwt
 from fastapi import Depends, HTTPException, Request, Response, status
@@ -52,17 +53,14 @@ def cerrar_sesion(response: Response) -> None:
 
 
 def usuario_de_token(db: Session, token: str | None) -> Usuario | None:
-    """Usuario activo dueño del token, o None si falta, expiró, está alterado o el usuario fue desactivado.
-
-    El rol se lee de la BD en cada request (no del token): un cambio de rol o una desactivación
-    aplican de inmediato, sin esperar a que el token expire.
-    """
+    # El rol se lee de la BD en cada request (no del token): un cambio de rol o una desactivación
+    # aplican de inmediato, sin esperar a que el token expire.
     if not token:
         return None
     try:
         datos = jwt.decode(token, config.SECRET_KEY, algorithms=[ALGORITMO], options={"require": ["exp", "sub"]})
         usuario_id = int(datos["sub"])
-    except (jwt.InvalidTokenError, ValueError):  # expirado, firma inválida, claims faltantes o sub no numérico
+    except (jwt.InvalidTokenError, ValueError):
         return None
     u = db.get(Usuario, usuario_id)
     return u if u and u.activo else None
@@ -76,18 +74,23 @@ def usuario_actual(request: Request, db: Session = Depends(get_db)) -> Usuario:
 
 
 def requiere(*roles: Rol):
-    """Dependencia: deja pasar solo a los roles indicados (401 sin sesión, 403 con otro rol)."""
     permitidos = {r.value for r in roles}
 
     def _verificar(u: Usuario = Depends(usuario_actual)) -> Usuario:
         if u.rol not in permitidos:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "No tienes permiso para esta acción")
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Necesitas permiso para esta acción")
         return u
 
     return _verificar
 
 
-# Atajos para los routers
 cualquier_rol = usuario_actual
 editor = requiere(Rol.ADMIN, Rol.CAPTURISTA)
 solo_admin = requiere(Rol.ADMIN)
+
+
+def formato_permitido(formato: Literal["pdf", "xlsx"], u: Usuario = Depends(editor)) -> str:
+    """Dependencia de los exportes de cirugías: PDF para admin y capturista, XLSX solo para admin."""
+    if formato == "xlsx" and u.rol != Rol.ADMIN.value:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo el administrador puede descargar en XLSX")
+    return formato

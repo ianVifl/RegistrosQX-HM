@@ -1,5 +1,5 @@
 import io
-from datetime import date
+from datetime import date, timedelta
 from xml.sax.saxutils import escape
 
 from fastapi import Response
@@ -49,10 +49,31 @@ COLUMNAS_BITACORA = [
 ANCHOS_BITACORA = [52, 46, 140, 85, 55, 30, 370]
 
 
+MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio",
+         "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+
+
+def _es_mes_completo(desde: date, hasta: date) -> bool:
+    """Del día 1 al último día del mismo mes."""
+    return desde.day == 1 and (hasta.year, hasta.month) == (desde.year, desde.month) \
+        and (hasta + timedelta(days=1)).day == 1
+
+
 def titulo_rango(desde: date, hasta: date) -> str:
     if desde == hasta:
         return f"Cirugías del {desde:%d/%m/%Y}"
+    if _es_mes_completo(desde, hasta):
+        return f"Cirugías de {MESES[desde.month - 1]} de {desde.year}"
     return f"Cirugías del {desde:%d/%m/%Y} al {hasta:%d/%m/%Y}"
+
+
+def nombre_rango(desde: date, hasta: date) -> str:
+    """Nombre del archivo sin extensión: cirugias_2026-10-20, cirugias_2026-10 o cirugias_2026-10-20_a_2026-10-26."""
+    if desde == hasta:
+        return f"cirugias_{desde.isoformat()}"
+    if _es_mes_completo(desde, hasta):
+        return f"cirugias_{desde:%Y-%m}"
+    return f"cirugias_{desde.isoformat()}_a_{hasta.isoformat()}"
 
 
 def generar_xlsx(filas, titulo: str, columnas=COLUMNAS, hoja: str = "Cirugías") -> bytes:

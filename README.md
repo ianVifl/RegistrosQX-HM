@@ -31,8 +31,9 @@ cp .env.example .env
 | Cambiar estatus | ✅ | ✅ | ❌ |
 | **Eliminar cirugías** | ✅ | ❌ | ❌ |
 | Buscar en el historial | ✅ | ✅ | ❌ |
-| Descargar PDF/XLSX (individual, día, semana) | ✅ | ✅ | ❌ |
-| Descargar histórico completo (XLSX) | ✅ | ✅ | ❌ |
+| Descargar en PDF (individual, día, semana, mes) | ✅ | ✅ | ❌ |
+| **Descargar en XLSX** (individual, día, semana, mes) | ✅ | ❌ | ❌ |
+| **Descargar histórico completo (XLSX)** | ✅ | ❌ | ❌ |
 | Gestionar usuarios | ✅ | ❌ | ❌ |
 | Ver y descargar la bitácora | ✅ | ❌ | ❌ |
 | **Duración de la sesión** | 12 h | 24 h | 30 días |
