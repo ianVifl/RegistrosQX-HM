@@ -58,7 +58,7 @@ export const dashboard = {
       if (!lista.length) return SIN_CIRUGIAS;
       const ahora = lista.filter(r => r.estatus === "EN PROGRESO");
       const despues = lista.filter(r => r.estatus !== "EN PROGRESO");
-      return `<div class="kpis" style="grid-template-columns:repeat(3,1fr)">${kpi(total, "cirugías pendientes")}${kpi(enProgreso, "en progreso")}${kpi(total - enProgreso, "en espera")}</div>
+      return `<div class="kpis k3">${kpi(total, "cirugías pendientes")}${kpi(enProgreso, "en progreso")}${kpi(total - enProgreso, "en espera")}</div>
         <div class="splitC"><section><h2 class="colh"><span class="pill s-prog">En quirófano ahora</span></h2>
           <div class="stk">${ahora.length ? ahora.map(enCurso).join("") : vacio("Ninguna cirugía en curso.")}</div></section>
         <section><h2 class="colh"><span class="pill s-esp">Siguientes</span></h2>

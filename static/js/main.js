@@ -42,11 +42,13 @@ $("bTema").onclick = () => {
 };
 $("bModo").onclick = () => { estado.modos[estado.pagina] = (estado.modos[estado.pagina] % 3) + 1; transicion(render); };
 
-/* Reloj (con segundos y fecha en pantalla completa) */
+/* Reloj (con segundos en pantalla completa). La fecha se ve en pantalla completa y en móvil (versión corta). */
 function tick() {
   const d = new Date();
   $("clock").textContent = hm(d) + (raiz.classList.contains("fs") ? `:${pad(d.getSeconds())}` : "");
-  $("fecha").innerHTML = `<b style="color:var(--ink)">${nombreDia(hoy()).split(" ")[0]}</b><br>${d.toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" })}`;
+  const fecha = opciones => d.toLocaleDateString("es-MX", { day: "numeric", year: "numeric", ...opciones }).replace(".", "");
+  $("fecha").innerHTML = `<b>${nombreDia(hoy()).split(",")[0]}</b><br>`
+    + `<span class="f-larga">${fecha({ month: "long" })}</span><span class="f-corta">${fecha({ month: "short" })}</span>`;
 }
 setInterval(tick, 1000);
 

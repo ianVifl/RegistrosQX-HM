@@ -14,8 +14,12 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);c
 .nav a{color:var(--muted);text-decoration:none;font-weight:600;padding:8px 14px;border-radius:999px;cursor:pointer}
 .nav a[aria-current]{background:var(--brand-soft);color:var(--brand)}
 .sp{flex:1}
+/* Agrupan elementos de la barra solo para el diseño móvil; en escritorio no generan caja */
+.links,.acciones,.reloj{display:contents}
+#fs{order:1} /* va dentro de .acciones, pero en escritorio se pinta al final, después del reloj */
+.fecha b{color:var(--ink)}.f-corta{display:none}
 .clock{font-weight:800;font-size:44px;line-height:1;font-variant-numeric:tabular-nums;padding:6px 18px;border-radius:14px;background:var(--alt);color:var(--brand);margin:0 6px}
-.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:9px 14px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn{white-space:nowrap;font:inherit;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:9px 14px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
 .btn:hover{border-color:var(--brand);color:var(--brand)}
 .btn.pri{background:var(--brand);border-color:var(--brand);color:var(--surface)}
 .btn.pri:hover{color:var(--surface);opacity:.9}

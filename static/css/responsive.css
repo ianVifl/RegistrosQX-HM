@@ -1,4 +1,47 @@
-@media (max-width:1100px){.nav{flex-wrap:wrap}.gA{grid-template-columns:repeat(2,1fr)}.splitC,.lay1,.side{grid-template-columns:1fr}.hB,.lh{display:none}.rB,.lr{grid-template-columns:1fr 1fr}.kpis{grid-template-columns:repeat(2,1fr)}.lay1 .panel{position:static}.clock{font-size:34px}}
+@media (max-width:1100px){.nav{flex-wrap:wrap}.gA{grid-template-columns:repeat(2,1fr)}.splitC,.lay1,.side{grid-template-columns:1fr}.hB,.lh{display:none}.rB,.lr{grid-template-columns:1fr 1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.lay1 .panel{position:static}.clock{font-size:34px}}
 @media (max-width:640px){.gA{grid-template-columns:1fr}main,.nav{padding-left:16px;padding-right:16px}}
 
-@media (max-width:1100px){.lr.adm{grid-template-columns:1fr 1fr}.pager{margin-left:0}}
+@media (max-width:1100px){
+  .rB,.lr,.lr.adm,.lr.bus,.lr.usr,.lr.bit{grid-template-columns:repeat(2,minmax(0,1fr))}.pager{margin-left:0}
+  /* En la lista de 2 columnas, badges y botones conservan su tamaño en vez de estirarse a la celda */
+  .lr,.rB{justify-items:start}.lr>*,.rB>*{min-width:0;overflow-wrap:anywhere}.lr .btn{flex:none}
+  .dia-h{flex-wrap:wrap;gap:6px 14px}
+}
+
+/* Tablet y móvil: barra compacta y fija. Renglón 1: logo | reloj y fecha | botones. Renglón 2: páginas (deslizable).
+   :not(.fs) para no interferir con la pantalla completa, que tiene su propio diseño. */
+@media (max-width:1100px){
+  html:not(.fs) .nav{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"brand reloj acc" "links links links";gap:6px 10px;padding:8px 12px}
+  html:not(.fs) .brand{grid-area:brand;margin:0}
+  html:not(.fs) .brand img{height:34px}
+  html:not(.fs) .brand{font-size:15px}
+  html:not(.fs) .reloj{grid-area:reloj;display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}
+  html:not(.fs) .clock{font-size:24px;padding:4px 10px;margin:0;border-radius:10px}
+  html:not(.fs) .fecha{display:block;font-size:12px;line-height:1.25;color:var(--muted);font-weight:600;white-space:nowrap}
+  html:not(.fs) .f-larga{display:none}html:not(.fs) .f-corta{display:inline}
+  html:not(.fs) .acciones{grid-area:acc;display:flex;gap:4px}
+  html:not(.fs) .acciones .btn.ic{padding:6px}
+  html:not(.fs) .links{grid-area:links;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}
+  html:not(.fs) .links a{padding:6px 12px;white-space:nowrap;font-size:14px;flex:none}
+  html:not(.fs) .sp,html:not(.fs) .quien{display:none}
+}
+
+@media (max-width:640px){
+  html:not(.fs) .brand>div,html:not(.fs) #fs{display:none}
+  main{padding-top:14px}
+  .kpis,.kpis.k3{gap:10px;margin-bottom:14px}
+  .kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kpi{flex-wrap:wrap;gap:0 8px;padding:10px 14px}.kpi b{font-size:24px}.kpi span{font-size:13px}
+  .pager{width:100%}.pager-t{min-width:0;flex:1}
+  .two{grid-template-columns:1fr}
+  .head-row h2{font-size:18px}
+  .empty{padding:28px 16px;font-size:16px}
+  .legend{gap:6px 14px}.toolbar{gap:8px}
+  .cA{padding:16px}.cA .time{font-size:24px}.cC{padding:16px}.cC .big{font-size:21px}
+  .rB{gap:8px 12px;padding:12px 16px}
+  .nx{grid-template-columns:56px 1fr;padding:12px 6px}.nx>.seg{grid-column:2;justify-self:start}
+  .panel{padding:16px}
+  .busca input{min-width:0}
+  .filtros .f{min-width:0;flex:1 1 140px}.filtros .acts{width:100%}
+  .dlg{padding:24px 18px 18px}.dlg .btn{min-width:0;flex:1}
+}

@@ -6,7 +6,7 @@
 .rowsB{display:flex;flex-direction:column;gap:10px}
 .hB,.rB{display:grid;grid-template-columns:90px 1.1fr 1.5fr 1.2fr 110px 130px 140px;gap:16px;align-items:center;padding:0 22px}
 .hB{color:var(--muted);font-size:12.5px;font-weight:700}.rB{padding-top:14px;padding-bottom:14px}.rB .big{font-size:17px}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}.kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .kpi{padding:14px 18px;display:flex;align-items:baseline;gap:10px}.kpi b{font-size:30px;font-weight:800}.kpi span{color:var(--muted);font-weight:600}
 .splitC{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;align-items:start}
 .colh{font-size:18px;margin:4px 0 12px}
