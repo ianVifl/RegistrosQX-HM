@@ -197,3 +197,33 @@ class BitacoraOut(BaseModel):
     detalle: dict | None
     resumen: str
 
+
+# ---------- Estadísticas ----------
+
+class Conteo(BaseModel):
+    nombre: str
+    total: int
+
+
+class ConteoMes(BaseModel):
+    mes: int  # 1 a 12
+    nombre: str
+    total: int
+
+
+class Lideres(BaseModel):
+    """Los que tienen el máximo (puede haber empate)."""
+    nombres: list[str]
+    total: int
+
+
+class EstadisticasOut(BaseModel):
+    anio: int
+    total: int
+    particulares: int
+    conAseguradora: int
+    aseguradoraTop: Lideres | None
+    porEstatus: list[Conteo]
+    porAseguradora: list[Conteo]
+    topCirujanos: list[Conteo]
+    porMes: list[ConteoMes]

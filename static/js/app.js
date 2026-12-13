@@ -1,5 +1,5 @@
 // Orquesta el render y la carga de datos. Las vistas son funciones puras del estado.
-import { estado, persistir, diaDash, lunes } from "./state.js";
+import { estado, persistir, diaDash, lunes, anioStats } from "./state.js";
 import { API } from "./api.js";
 import { IC } from "./icons.js";
 import { $, sumarDias } from "./utils.js";
@@ -8,8 +8,9 @@ import { cerrarCalendario } from "./calendario.js";
 import { dashboard } from "./views/dashboard.js";
 import { registro, panelNuevo } from "./views/registro.js";
 import { admin } from "./views/admin.js";
+import { estadisticas } from "./views/estadisticas.js";
 
-const VISTAS = { reg: registro, dash: dashboard, adm: admin };
+const VISTAS = { reg: registro, dash: dashboard, adm: admin, est: estadisticas };
 export const TEMAS = [["dark", "Dark theme"], ["blanco", "Blanco"], ["menta", "Menta"]];
 
 /** Rango que necesita la página actual: un día (Dashboard) o la semana lun-dom (Registro y Administración). */
@@ -32,7 +33,8 @@ export function transicion(cambio) {
 /** Carga los datos de la página actual. `animar` es para navegación del usuario; los refrescos automáticos no animan. */
 export async function cargar({ animar = false } = {}) {
   try {
-    estado.datos = await API.listar(...rangoActual());
+    if (estado.pagina === "est") estado.stats = await API.estadisticas(anioStats());
+    else estado.datos = await API.listar(...rangoActual());
   } catch (e) {
     toast(e.message, true);
   }
@@ -55,10 +57,13 @@ export function render() {
   const modo = modos[pagina];
   document.documentElement.dataset.theme = tema;
   document.querySelectorAll(".nav a").forEach(a => a.toggleAttribute("aria-current", a.dataset.p === pagina));
+  // En móvil las páginas van en un renglón deslizable: que la activa quede a la vista
+  document.querySelector(".nav a[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   etiquetar($("bTema"), IC.tema, `Tema: ${TEMAS.find(t => t[0] === tema)[1]} (clic para cambiar)`);
   etiquetar($("bModo"), `${IC.vista}<span class="bd">${modo}</span>`, `Vista: Mode ${modo} (clic para cambiar)`);
   // Pantalla completa: solo en el Dashboard. Si se sale de ahí con la pantalla completa activa, se cierra.
   $("fs").hidden = pagina !== "dash";
+  $("bModo").hidden = pagina === "est"; // Estadísticas tiene una sola vista
   if (pagina !== "dash" && document.fullscreenElement) document.exitFullscreen().catch(() => {});
   $("view").innerHTML = VISTAS[pagina].barra() + VISTAS[pagina].modos[modo]();
 

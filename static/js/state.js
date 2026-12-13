@@ -6,7 +6,7 @@ const CLAVE = "hm.preferencias";
 export const estado = {
   pagina: "dash",
   tema: "blanco",
-  modos: { reg: 1, dash: 1, adm: 1 },
+  modos: { reg: 1, dash: 1, adm: 1, est: 1 },
   datos: [],
   abierto: null,   // id del registro expandido para editar
   panel: false,    // panel lateral de alta (Registro, Mode 3)
@@ -16,14 +16,17 @@ export const estado = {
   busqueda: null,  // { q, pagina, resultado } en Administración; null = vista normal de la semana
   mesReporte: null, // "YYYY-MM" del reporte mensual en Administración; null = el mes actual
   aseguradoras: [], // nombres ya usados, sugeridos en el formulario
+  anioStats: null,  // año mostrado en Estadísticas; null = el actual
+  stats: null,      // respuesta de /estadisticas
 };
 
 export const diaDash = () => estado.diaDash ?? hoy();
 export const lunes = () => estado.semana ?? lunesDe(hoy());
 export const mesReporte = () => estado.mesReporte ?? hoy().slice(0, 7);
+export const anioStats = () => estado.anioStats ?? Number(hoy().slice(0, 4));
 
 /** Páginas por rol. El backend aplica los mismos permisos: esto solo evita mostrar lo que daría 403. */
-const PAGINAS = { ADMIN: ["reg", "dash", "adm"], CAPTURISTA: ["reg", "dash", "adm"], VISUALIZADOR: ["dash"] };
+const PAGINAS = { ADMIN: ["reg", "dash", "adm", "est"], CAPTURISTA: ["reg", "dash", "adm", "est"], VISUALIZADOR: ["dash"] };
 export const paginasPermitidas = () => PAGINAS[estado.usuario?.rol] ?? [];
 export const esAdmin = () => estado.usuario?.rol === "ADMIN";
 

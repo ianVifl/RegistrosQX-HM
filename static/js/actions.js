@@ -103,6 +103,7 @@ const acciones = {
 // Cambios en <select> con data-c
 const cambios = {
   mes() { estado.mesReporte = `${$("ranio").value}-${pad($("rmes").value)}`; render(); },
+  anioStats(s) { estado.anioStats = Number(s.value); estado.stats = null; render(); cargar(); },
   /** Particular oculta el nombre de la aseguradora; Aseguradora lo muestra y lo enfoca. */
   tipoPago(s) {
     const nombre = $(`${s.dataset.form}a`);

@@ -65,6 +65,8 @@ export const API = {
   /** Todas las cirugías en XLSX, sin límite de fechas. */
   descargarHistorico: () => descargarRuta("/reportes/historico"),
 
+  estadisticas: anio => peticion(`/estadisticas?anio=${anio}`),
+
   // Usuarios (solo admin)
   usuarios: () => peticion("/usuarios"),
   crearUsuario: datos => peticion("/usuarios", { method: "POST", body: cuerpo(datos) }),
