@@ -26,16 +26,20 @@ cp .env.example .env
 | Permiso | Admin | Capturista | Visualizador |
 |---|:-:|:-:|:-:|
 | Ver Dashboard | ✅ | ✅ | ✅ |
-| Ver Registro y Administración | ✅ | ✅ | ❌ |
+| Ver Registro, Administración y Estadísticas | ✅ | ✅ | ❌ |
 | Crear y editar cirugías | ✅ | ✅ | ❌ |
 | Cambiar estatus | ✅ | ✅ | ❌ |
 | **Cancelar y reactivar cirugías** (con motivo) | ✅ | ✅ | ❌ |
 | Eliminar cirugías | ❌ | ❌ | ❌ |
+| Escribir y corregir la **nota postquirúrgica** (solo finalizadas) | ✅ | ✅ | ❌ |
+| Cambiar cuánto tiempo se ven las **finalizadas** en el Dashboard | ✅ | ✅ | ❌ |
 | Buscar en el historial | ✅ | ✅ | ❌ |
+| Ver **Estadísticas** | ✅ | ✅ | ❌ |
 | Descargar en PDF (individual, día, semana, mes) | ✅ | ✅ | ❌ |
 | **Descargar en XLSX** (individual, día, semana, mes) | ✅ | ❌ | ❌ |
 | **Descargar histórico completo (XLSX)** | ✅ | ❌ | ❌ |
 | Gestionar usuarios | ✅ | ❌ | ❌ |
+| Agregar, corregir y dar de baja **médicos y equipos** | ✅ | ❌ | ❌ |
 | Ver y descargar la bitácora | ✅ | ❌ | ❌ |
 | **Duración de la sesión** | 12 h | 24 h | 30 días |
 
