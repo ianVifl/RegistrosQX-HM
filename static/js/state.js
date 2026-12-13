@@ -16,6 +16,9 @@ export const estado = {
   busqueda: null,  // { q, pagina, resultado } en Administración; null = vista normal de la semana
   mesReporte: null, // "YYYY-MM" del reporte mensual en Administración; null = el mes actual
   aseguradoras: [], // nombres ya usados, sugeridos en el formulario
+  medicos: [],      // catálogo completo; el formulario ofrece solo los activos
+  equipos: [],      // catálogo completo; ídem
+  permanencia: 60,  // minutos que una finalizada sigue en el Dashboard (configuración compartida)
   anioStats: null,  // año mostrado en Estadísticas; null = el actual
   stats: null,      // respuesta de /estadisticas
 };

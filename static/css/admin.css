@@ -16,7 +16,7 @@
 .anio{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--muted)}
 .anio select{font:inherit;color:var(--ink);padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
 .kpi-texto{flex-direction:column;align-items:flex-start;gap:2px}.kpi-texto b{font-size:22px;line-height:1.2;overflow-wrap:anywhere}
-.est-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;margin-top:18px}
+.est-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(400px,100%),1fr));gap:18px;margin-top:18px}
 .bars.est div{grid-template-columns:minmax(0,1.2fr) 2fr 36px}
 .bars.est div>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meses{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;height:220px}

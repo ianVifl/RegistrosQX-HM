@@ -62,3 +62,16 @@ def test_anio_por_defecto_es_el_actual(client):
 @pytest.mark.parametrize("quien, codigo", [("admin", 200), ("andrea", 200), ("tv", 403)])
 def test_las_ven_todos_menos_el_visualizador(sesion, quien, codigo):
     assert sesion(quien).get("/estadisticas").status_code == codigo
+
+
+def test_por_especialidad_y_por_equipo(client, crear):
+    arco = client.post("/equipos", json={"nombre": "Arco en C"}).json()["id"]
+    client.post("/medicos", json={"nombre": "Dr. Roberto Gómez", "especialidad": "Traumatología"})
+    crear(equipoIds=[arco])
+    crear(cirujano="Dr. Roberto Gómez", quirofano="Quirófano 2", equipoIds=[arco])
+    crear(cirujano="Dr. Roberto Gómez", quirofano="Quirófano 3")
+
+    s = _stats(client)
+
+    assert s["porEspecialidad"] == [{"nombre": "Traumatología", "total": 2}, {"nombre": "Cirugía general", "total": 1}]
+    assert s["porEquipo"] == [{"nombre": "Arco en C", "total": 2}]

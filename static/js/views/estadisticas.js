@@ -37,6 +37,8 @@ function contenido() {
   <div class="est-grid">
     <div class="card panel"><h2>Top ${s.topCirujanos.length} de cirujanos</h2>${barras(s.topCirujanos, "var(--accent)", "Sin cirujanos.")}</div>
     <div class="card panel"><h2>Cirugías por aseguradora</h2>${barras(s.porAseguradora, "var(--violet)", "Ninguna cirugía con aseguradora.")}</div>
+    <div class="card panel"><h2>Por especialidad</h2>${barras(s.porEspecialidad, "var(--brand)", "Sin datos.")}</div>
+    <div class="card panel"><h2>Uso de equipos</h2>${barras(s.porEquipo, "var(--green)", "Ninguna cirugía con equipos registrados.")}</div>
     <div class="card panel"><h2>Por estatus</h2>${barras(s.porEstatus, n => COLOR_ESTATUS[n] ?? "var(--brand)", "Sin datos.")}</div>
   </div>`;
 }

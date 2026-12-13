@@ -1,6 +1,6 @@
 import { estado, lunes } from "../state.js";
 import { IC } from "../icons.js";
-import { esc, hm, inicio, agruparPorDia, nombreDia, rangoSemana, CANCELADA } from "../utils.js";
+import { esc, hm, inicio, agruparPorDia, nombreDia, rangoSemana, CANCELADA, FINALIZADA } from "../utils.js";
 import { pill, segNombre, vacio, formulario, pager, datosPaciente, motivo } from "../components.js";
 
 const paginador = () => pager(`Semana del ${rangoSemana(lunes())}`);
@@ -21,10 +21,16 @@ const fila = r => {
     + (abierta ? `<div class="ex">${r.estatus === CANCELADA ? detalleCancelada(r) : edicion(r)}</div>` : "");
 };
 
-const edicion = r => `${formulario("x", r, { edicion: true })}
+const edicion = r => `${notaPostquirurgica(r)}${formulario("x", r, { edicion: true })}
   <div class="acts"><button class="btn pri sm" data-a="guardar" data-id="${r.id}">Guardar cambios</button>
   <button class="btn sm" data-a="exp" data-id="${r.id}">Cerrar</button>
   <button class="btn sm dng" data-a="cancelar" data-id="${r.id}">Cancelar cirugía</button></div>`;
+
+/** Solo en finalizadas. Se guarda aparte del formulario y se puede corregir siempre. */
+const notaPostquirurgica = r => r.estatus !== FINALIZADA ? "" : `<section class="nota-post">
+  <div class="f"><label for="xnota">Nota postquirúrgica</label>
+  <textarea id="xnota" rows="3" maxlength="5000" placeholder="Evolución, hallazgos, indicaciones…">${esc(r.notaPostquirurgica)}</textarea></div>
+  <div class="acts"><button class="btn pri sm" data-a="nota" data-id="${r.id}">Guardar nota</button></div></section>`;
 
 /** Una cancelada no se edita: se ve el motivo y se puede reactivar. */
 const detalleCancelada = r => `${motivo(r)}

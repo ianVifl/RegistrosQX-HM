@@ -53,6 +53,7 @@ export const API = {
   crear: datos => peticion("/cirugias", { method: "POST", body: cuerpo(datos) }),
   modificar: (id, datos) => peticion(`/cirugias/${id}`, { method: "PUT", body: cuerpo(datos) }),
   cancelar: (id, motivo) => peticion(`/cirugias/${id}/cancelar`, { method: "POST", body: cuerpo({ motivo }) }),
+  guardarNota: (id, nota) => peticion(`/cirugias/${id}/nota`, { method: "PUT", body: cuerpo({ nota }) }),
   reactivar: id => peticion(`/cirugias/${id}/reactivar`, { method: "POST" }),
 
   /** Descarga individual (id) o de un rango de fechas (desde/hasta). */
@@ -66,6 +67,16 @@ export const API = {
   descargarHistorico: () => descargarRuta("/reportes/historico"),
 
   estadisticas: anio => peticion(`/estadisticas?anio=${anio}`),
+
+  // Configuración compartida (minutos que se ven las finalizadas en el Dashboard)
+  configuracion: () => peticion("/configuracion"),
+  guardarConfiguracion: datos => peticion("/configuracion", { method: "PUT", body: cuerpo(datos) }),
+
+  // Catálogos: `tipo` es "medicos" o "equipos". Leen admin y capturista; solo el admin los cambia.
+  catalogo: tipo => peticion(`/${tipo}`),
+  crearEnCatalogo: (tipo, datos) => peticion(`/${tipo}`, { method: "POST", body: cuerpo(datos) }),
+  editarEnCatalogo: (tipo, id, datos) => peticion(`/${tipo}/${id}`, { method: "PUT", body: cuerpo(datos) }),
+  activarEnCatalogo: (tipo, id, activo) => peticion(`/${tipo}/${id}/activo`, { method: "PATCH", body: cuerpo({ activo }) }),
 
   // Usuarios (solo admin)
   usuarios: () => peticion("/usuarios"),

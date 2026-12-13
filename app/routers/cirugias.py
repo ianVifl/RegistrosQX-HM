@@ -7,7 +7,9 @@ from app import crud, exports, models, seguridad
 from app.config import TZ
 from app.database import get_db
 from app.realtime import manager
-from app.schemas import CANCELADA, CancelarIn, CirugiaCreate, CirugiaOut, CirugiaUpdate, EstatusUpdate, Pagina
+from app.schemas import (
+    CANCELADA, FINALIZADA, CancelarIn, CirugiaCreate, CirugiaOut, CirugiaUpdate, EstatusUpdate, NotaIn, Pagina,
+)
 from app.validaciones import validar_rango
 
 router = APIRouter(prefix="/cirugias", tags=["cirugias"])
@@ -43,6 +45,44 @@ def _validar_traslape(db: Session, datos: CirugiaCreate, excluir_id: int | None 
         )
 
 
+def _medico(db: Session, medico_id: int | None, actual: models.Cirugia | None = None) -> models.Medico | None:
+    """El médico elegido, que debe estar activo en el catálogo.
+
+    Excepciones para no obligar a cambiar lo que ya estaba: una cirugía puede conservar a su médico aunque
+    después lo hayan desactivado, y una anterior al catálogo (sin médico) puede seguir sin él (devuelve None).
+    """
+    if medico_id is None:
+        if actual is not None and actual.medicoId is None:
+            return None
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Selecciona un médico del catálogo")
+    medico = db.get(models.Medico, medico_id)
+    if medico is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "El médico seleccionado no existe")
+    if not medico.activo and (actual is None or actual.medicoId != medico.id):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"{medico.nombre} está dado de baja; elige otro médico")
+    return medico
+
+
+def _equipos(db: Session, ids: list[int], actual: models.Cirugia | None = None) -> list[models.Equipo]:
+    """Los equipos elegidos, ordenados por nombre. Mismas reglas que el médico: activos, salvo los que ya tenía."""
+    if not ids:
+        return []
+    equipos = db.query(models.Equipo).filter(models.Equipo.id.in_(ids)).order_by(models.Equipo.nombre).all()
+    if len(equipos) != len(ids):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Alguno de los equipos seleccionados no existe")
+    ya_tenia = {e.id for e in actual.equipos} if actual else set()
+    baja = [e.nombre for e in equipos if not e.activo and e.id not in ya_tenia]
+    if baja:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Equipo dado de baja: {', '.join(baja)}")
+    return equipos
+
+
+def _campos(datos, db: Session, actual: models.Cirugia | None = None) -> dict:
+    """Los datos del formulario con el médico y los equipos ya resueltos a objetos."""
+    campos = datos.model_dump(exclude={"medicoId", "equipoIds"})
+    return {**campos, "medico": _medico(db, datos.medicoId, actual), "equipos": _equipos(db, datos.equipoIds, actual)}
+
+
 @router.post("", response_model=CirugiaOut, status_code=status.HTTP_201_CREATED)
 def crear_cirugia(
     datos: CirugiaCreate,
@@ -50,8 +90,9 @@ def crear_cirugia(
     db: Session = Depends(get_db),
     usuario: models.Usuario = Depends(seguridad.editor),
 ) -> models.Cirugia:
+    campos = _campos(datos, db)
     _validar_traslape(db, datos)
-    cirugia = crud.crearRegistroCirugia(db, **datos.model_dump(), autor=usuario)
+    cirugia = crud.crearRegistroCirugia(db, **campos, autor=usuario)
     background.add_task(manager.broadcast, "cambio")
     return cirugia
 
@@ -103,9 +144,11 @@ def modificar_cirugia(
     db: Session = Depends(get_db),
     usuario: models.Usuario = Depends(seguridad.editor),
 ) -> models.Cirugia:
-    _no_cancelada(_obtener(db, cirugia_id))
+    actual = _obtener(db, cirugia_id)
+    _no_cancelada(actual)
+    campos = _campos(datos, db, actual)
     _validar_traslape(db, datos, excluir_id=cirugia_id)
-    cirugia = crud.modificarRegistroCirugia(db, cirugia_id, **datos.model_dump(), autor=usuario)
+    cirugia = crud.modificarRegistroCirugia(db, cirugia_id, **campos, autor=usuario)
     background.add_task(manager.broadcast, "cambio")
     return cirugia
 
@@ -120,6 +163,23 @@ def cambiar_estatus(
 ) -> models.Cirugia:
     _no_cancelada(_obtener(db, cirugia_id))
     cirugia = crud.cambiarEstatusCirugia(db, cirugia_id, datos.estatus, autor=usuario)
+    background.add_task(manager.broadcast, "cambio")
+    return cirugia
+
+
+@router.put("/{cirugia_id}/nota", response_model=CirugiaOut)
+def guardar_nota(
+    cirugia_id: int,
+    datos: NotaIn,
+    background: BackgroundTasks,
+    db: Session = Depends(get_db),
+    usuario: models.Usuario = Depends(seguridad.editor),
+) -> models.Cirugia:
+    """Nota postquirúrgica: solo en cirugías finalizadas. Vacía la borra."""
+    cirugia = _obtener(db, cirugia_id)
+    if cirugia.estatus != FINALIZADA:
+        raise HTTPException(status.HTTP_409_CONFLICT, "La nota postquirúrgica solo se captura en cirugías finalizadas")
+    cirugia = crud.guardarNota(db, cirugia, datos.nota, autor=usuario)
     background.add_task(manager.broadcast, "cambio")
     return cirugia
 

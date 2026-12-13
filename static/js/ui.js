@@ -1,4 +1,4 @@
-import { $, esc, MOTIVO_MIN, MOTIVO_MAX } from "./utils.js";
+import { $, esc, MOTIVO_MIN, MOTIVO_MAX, etiquetaDuracion } from "./utils.js";
 
 /* ---------- Avisos (toasts) ---------- */
 const MAX_AVISOS = 4;
@@ -41,6 +41,7 @@ const ICONOS_DLG = {
   editar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
   peligro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
   cancelar: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>',
+  reloj: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v5l3 2"/></svg>',
 };
 
 /** Cuadro de confirmación. Resuelve true si el usuario confirma. `mensaje` admite HTML ya escapado. */
@@ -78,6 +79,29 @@ export function pedirMotivo({ titulo, mensaje, boton = "Cancelar cirugía" }) {
   revisar();
   return new Promise(resolver => {
     d.onclose = () => resolver(d.returnValue === "si" ? texto.value.trim() : null);
+    d.returnValue = "";
+    d.showModal();
+  });
+}
+
+/* ---------- Tiempo que se ven las finalizadas ---------- */
+const OPCIONES_PERMANENCIA = [0, 15, 30, 45, 60, 90, 120, 180, 240];
+const textoMinutos = m => m === 0 ? "No mostrarlas" : m % 30 === 0 ? etiquetaDuracion(m) : `${m} minutos`;
+
+/** Resuelve los minutos elegidos o null si se cierra. */
+export function elegirPermanencia(actual) {
+  const d = $("confirmar");
+  const opciones = [...new Set([...OPCIONES_PERMANENCIA, actual])].sort((a, b) => a - b);
+  d.innerHTML = `<form method="dialog" class="dlg">
+    <span class="dlg-ic">${ICONOS_DLG.reloj}</span>
+    <h2>Cirugías finalizadas</h2>
+    <p>Tiempo que una cirugía finalizada sigue en el Dashboard. Solo ocupa lugar si sobra espacio. Aplica a todas las pantallas.</p>
+    <label class="motivo-lbl" for="perm">Mostrarlas durante</label>
+    <select id="perm" class="dlg-select">${opciones.map(m => `<option value="${m}" ${m === actual ? "selected" : ""}>${textoMinutos(m)}</option>`).join("")}</select>
+    <div class="acts"><button class="btn" value="no">Cancelar</button>
+    <button class="btn pri" value="si">Guardar</button></div></form>`;
+  return new Promise(resolver => {
+    d.onclose = () => resolver(d.returnValue === "si" ? Number($("perm").value) : null);
     d.returnValue = "";
     d.showModal();
   });

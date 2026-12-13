@@ -1,4 +1,5 @@
-// Gestión de usuarios y bitácora (solo ADMIN). El backend valida todo; aquí solo se presenta.
+// Página Administrador (solo ADMIN): usuarios, catálogos de médicos y equipos, y bitácora.
+// El backend valida todo; aquí solo se presenta.
 import { API, irAlLogin } from "./api.js";
 import { estado, restaurar } from "./state.js";
 import { toast, confirmar } from "./ui.js";
@@ -11,12 +12,25 @@ const ACCIONES = {
   CREAR: "Creó", EDITAR: "Editó", CAMBIAR_ESTATUS: "Cambió estatus", ELIMINAR: "Eliminó", CANCELAR: "Canceló", REACTIVAR: "Reactivó",
   ACTIVAR: "Activó", DESACTIVAR: "Desactivó", RESTABLECER_PASSWORD: "Restableció contraseña",
 };
-const ENTIDADES = { CIRUGIA: "Cirugía", USUARIO: "Usuario" };
+const ENTIDADES = { CIRUGIA: "Cirugía", USUARIO: "Usuario", MEDICO: "Médico", EQUIPO: "Equipo", CONFIGURACION: "Configuración" };
+
+/** Catálogos: mismas pantallas y acciones, cambian los campos. [campo, etiqueta, ejemplo, largo máximo] */
+const CATALOGOS = {
+  med: {
+    tipo: "medicos", titulo: "Médicos", nuevo: "Nuevo médico", articulo: "El médico",
+    campos: [["nombre", "Nombre completo", "Dr. Roberto Gómez", 150], ["especialidad", "Especialidad", "Traumatología", 150]],
+  },
+  eq: {
+    tipo: "equipos", titulo: "Equipos", nuevo: "Nuevo equipo", articulo: "El equipo",
+    campos: [["nombre", "Nombre del equipo", "Arco en C (fluoroscopio portátil)", 500]],
+  },
+};
 
 const vista = {
   tab: "usr",
   usuarios: [],
-  abierto: null, // id del usuario expandido para editar
+  catalogo: [],  // médicos o equipos, según la pestaña
+  abierto: null, // id del usuario, médico o equipo expandido para editar
   bit: { desde: "", hasta: "", pagina: 1, resultado: null },
 };
 
@@ -32,6 +46,7 @@ if (yo.rol !== "ADMIN") {
   document.querySelectorAll(".nav a[data-t]").forEach(a => a.addEventListener("click", e => {
     e.preventDefault();
     vista.tab = a.dataset.t;
+    vista.abierto = null;
     cargar();
   }));
   document.addEventListener("click", e => {
@@ -50,6 +65,7 @@ if (yo.rol !== "ADMIN") {
 async function cargar() {
   try {
     if (vista.tab === "usr") vista.usuarios = await API.usuarios();
+    else if (CATALOGOS[vista.tab]) vista.catalogo = await API.catalogo(CATALOGOS[vista.tab].tipo);
     else vista.bit.resultado = await API.bitacora(vista.bit);
   } catch (e) {
     toast(e.message, true);
@@ -59,7 +75,8 @@ async function cargar() {
 
 function render() {
   document.querySelectorAll(".nav a[data-t]").forEach(a => a.toggleAttribute("aria-current", a.dataset.t === vista.tab));
-  $("view").innerHTML = vista.tab === "usr" ? pantallaUsuarios() : pantallaBitacora();
+  const cat = CATALOGOS[vista.tab];
+  $("view").innerHTML = vista.tab === "usr" ? pantallaUsuarios() : cat ? pantallaCatalogo(cat) : pantallaBitacora();
 }
 
 /* ---------- Usuarios ---------- */
@@ -96,6 +113,42 @@ const pantallaUsuarios = () => `<div class="lay1">${formNuevo()}<section>
   <div class="head-row"><h2>Usuarios</h2><span class="mut">${vista.usuarios.filter(u => u.activo).length} activos de ${vista.usuarios.length}</span></div>
   <div class="lst"><div class="lh usr"><span>Nombre</span><span>Usuario</span><span>Rol</span><span>Estado</span><span></span></div>
   ${vista.usuarios.map(filaUsuario).join("")}</div></section></div>`;
+
+/* ---------- Médicos y equipos ---------- */
+const estadoPill = activo => activo ? `<span class="pill s-prog">Activo</span>` : `<span class="pill s-fin">Dado de baja</span>`;
+const control = (id, [campo, , ejemplo, max], valor = "") =>
+  `<input id="${id}" maxlength="${max}" placeholder="${esc(ejemplo)}" value="${esc(valor)}" data-campo="${campo}">`;
+
+function filaCatalogo(cat, x) {
+  const abierta = vista.abierto === x.id;
+  const tipo = cat.campos.length > 1 ? "med" : "eq";
+  return `<div class="lr cat ${tipo} ${abierta ? "ex-open" : ""} ${x.activo ? "" : "inactivo"}">
+    <span><b>${esc(x.nombre)}</b></span>${x.especialidad !== undefined ? `<span>${esc(x.especialidad)}</span>` : ""}
+    ${estadoPill(x.activo)}<span style="display:flex;gap:6px;align-items:center">
+    <button class="btn sm ${x.activo ? "dng" : ""}" data-a="catActivo" data-id="${x.id}">${x.activo ? "Dar de baja" : "Reactivar"}</button>
+    <button class="btn sm ic" data-a="exp" data-id="${x.id}" aria-expanded="${abierta}" aria-label="Editar ${esc(x.nombre)}">${IC.chev}</button></span></div>`
+    + (abierta ? `<div class="ex"><div class="fg" id="catEditar">
+      ${cat.campos.map(c => campo(`x-${c[0]}`, c[1], control(`x-${c[0]}`, c, x[c[0]]))).join("")}
+      </div><div class="acts"><button class="btn pri sm" data-a="catGuardar" data-id="${x.id}">Guardar cambios</button></div></div>` : "");
+}
+
+function pantallaCatalogo(cat) {
+  const lista = vista.catalogo;
+  const tipo = cat.campos.length > 1 ? "med" : "eq";
+  const form = `<section class="card panel"><h2>${cat.nuevo}</h2><form data-f="catCrear" class="fg c1" id="catNuevo" autocomplete="off">
+    ${cat.campos.map(c => campo(`n-${c[0]}`, c[1], control(`n-${c[0]}`, c))).join("")}
+    <p class="mut">Dar de baja lo quita del formulario de cirugías; las cirugías que ya lo tienen lo conservan.</p>
+    <div class="acts"><button class="btn pri">Agregar</button></div></form></section>`;
+  const cabecera = `<div class="lh cat ${tipo}"><span>Nombre</span>${tipo === "med" ? "<span>Especialidad</span>" : ""}<span>Estado</span><span></span></div>`;
+  return `<div class="lay1">${form}<section>
+    <div class="head-row"><h2>${cat.titulo}</h2><span class="mut">${lista.filter(x => x.activo).length} activos de ${lista.length}</span></div>
+    ${lista.length ? `<div class="lst">${cabecera}${lista.map(x => filaCatalogo(cat, x)).join("")}</div>`
+      : vacio(`Aún no hay ${cat.titulo.toLowerCase()} en el catálogo.`)}</section></div>`;
+}
+
+/** {campo: valor} de los inputs con data-campo dentro de `contenedor`. */
+const leerCampos = contenedor => Object.fromEntries([...$(contenedor).querySelectorAll("[data-campo]")]
+  .map(i => [i.dataset.campo, i.value.trim()]));
 
 /* ---------- Bitácora ---------- */
 const fechaHora = iso => {
@@ -171,6 +224,27 @@ const acciones = {
       mensaje: `<b>${esc(u.nombre)}</b> ya no podrá entrar y su sesión abierta se cerrará. Su historial en la bitácora se conserva.`,
     })) return;
     await ejecutar(() => API.activarUsuario(u.id, !u.activo), u.activo ? "Usuario desactivado" : "Usuario activado");
+  },
+
+  async catCrear() {
+    const cat = CATALOGOS[vista.tab], datos = leerCampos("catNuevo");
+    const falta = cat.campos.find(([c]) => !datos[c]);
+    if (falta) return toast(`Escribe ${falta[1].toLowerCase()}`, true);
+    await ejecutar(() => API.crearEnCatalogo(cat.tipo, datos), `${datos.nombre} agregado`);
+  },
+  async catGuardar(b) {
+    const cat = CATALOGOS[vista.tab], id = Number(b.dataset.id), datos = leerCampos("catEditar");
+    const falta = cat.campos.find(([c]) => !datos[c]);
+    if (falta) return toast(`${falta[1]} no puede quedar vacío`, true);
+    if (await ejecutar(() => API.editarEnCatalogo(cat.tipo, id, datos), "Cambios guardados")) { vista.abierto = null; render(); }
+  },
+  async catActivo(b) {
+    const cat = CATALOGOS[vista.tab], x = vista.catalogo.find(e => e.id === Number(b.dataset.id));
+    if (x.activo && !await confirmar({
+      titulo: `Dar de baja`, boton: "Dar de baja", peligro: true,
+      mensaje: `<b>${esc(x.nombre)}</b> ya no aparecerá en el formulario de cirugías. Las cirugías que ya lo tienen lo conservan.`,
+    })) return;
+    await ejecutar(() => API.activarEnCatalogo(cat.tipo, x.id, !x.activo), x.activo ? `${cat.articulo} quedó dado de baja` : "Reactivado");
   },
 
   filtrar() {

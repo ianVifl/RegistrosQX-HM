@@ -48,3 +48,15 @@
   :is(.f, .dt-hora) select option:hover, :is(.f, .dt-hora) select option:focus-visible { background: color-mix(in srgb, var(--brand) 14%, transparent); outline: none; }
   :is(.f, .dt-hora) select option:checked { background: var(--brand-soft); color: var(--brand); font-weight: 800; }
 }
+
+/* Equipos: casillas de selección múltiple; con muchos equipos la lista hace scroll */
+.equipos{border:0;padding:0;min-width:0}
+.equipos legend{font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:4px;padding:0}
+.eq-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 12px;max-height:180px;overflow:auto;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.fg.c1 .eq-lista{grid-template-columns:1fr}
+.eq-lista label{display:flex;align-items:flex-start;gap:8px;padding:4px 2px;font-size:14px;cursor:pointer;overflow-wrap:anywhere}
+.eq-lista input{width:16px;height:16px;margin-top:2px;flex:none;accent-color:var(--brand)}
+
+/* Nota postquirúrgica, arriba del formulario de edición de una finalizada */
+.nota-post{padding:12px 14px;margin-bottom:14px;border:1px solid var(--line);border-left:4px solid var(--gray);border-radius:10px;background:var(--surface)}
+.nota-post .acts{margin-top:8px}

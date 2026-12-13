@@ -5,6 +5,7 @@ import { IC } from "./icons.js";
 import { $, sumarDias } from "./utils.js";
 import { toast } from "./ui.js";
 import { cerrarCalendario } from "./calendario.js";
+import { cargarCatalogos } from "./actions.js";
 import { dashboard } from "./views/dashboard.js";
 import { registro, panelNuevo } from "./views/registro.js";
 import { admin } from "./views/admin.js";
@@ -34,7 +35,15 @@ export function transicion(cambio) {
 export async function cargar({ animar = false } = {}) {
   try {
     if (estado.pagina === "est") estado.stats = await API.estadisticas(anioStats());
-    else estado.datos = await API.listar(...rangoActual());
+    else {
+      const [datos] = await Promise.all([
+        API.listar(...rangoActual()),
+        // Registro: catálogos al día por si el admin agregó médicos o equipos. Dashboard: el ajuste compartido.
+        estado.pagina === "reg" && cargarCatalogos(),
+        estado.pagina === "dash" && API.configuracion().then(c => { estado.permanencia = c.permanenciaFinalizadasMin; }),
+      ]);
+      estado.datos = datos;
+    }
   } catch (e) {
     toast(e.message, true);
   }
@@ -42,7 +51,8 @@ export async function cargar({ animar = false } = {}) {
 }
 
 /** Hay un formulario a medias en Registro: no se recarga sola la pantalla para no borrarlo. */
-const editando = () => estado.abierto !== null || ["nn", "ned", "np", "na", "ndx", "nse"].some(id => $(id)?.value);
+const editando = () => estado.abierto !== null || ["nn", "ned", "np", "na", "ndx", "nse"].some(id => $(id)?.value)
+  || !!document.querySelector("#neq input:checked");
 export function refrescar() {
   if (estado.pagina === "reg" && editando()) return;
   cargar();

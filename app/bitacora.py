@@ -11,17 +11,21 @@ SISTEMA = "SISTEMA"
 
 CAMPOS_CIRUGIA = [
     "nombrePaciente", "edad", "sexo", "fechaCirugia", "procedimiento", "duracionEstimada",
-    "cirujano", "quirofano", "estatus", "aseguradora", "diagnostico", "serviciosEspeciales",
+    "cirujano", "quirofano", "estatus", "aseguradora", "diagnostico", "serviciosEspeciales", "nombresEquipos",
 ]
 CAMPOS_USUARIO = ["usuario", "nombre", "rol", "activo"]
+CAMPOS_MEDICO = ["nombre", "especialidad", "activo"]
+CAMPOS_EQUIPO = ["nombre", "activo"]
 
 ETIQUETAS = {
     "nombrePaciente": "Paciente", "edad": "Edad", "sexo": "Sexo", "fechaCirugia": "Fecha",
     "procedimiento": "Procedimiento", "duracionEstimada": "Duración (min)", "cirujano": "Cirujano",
     "quirofano": "Quirófano", "estatus": "Estatus", "aseguradora": "Aseguradora",
     "diagnostico": "Diagnóstico", "serviciosEspeciales": "Servicios especiales",
-    "motivoCancelacion": "Motivo de cancelación",
-    "usuario": "Usuario", "nombre": "Nombre", "rol": "Rol", "activo": "Activo",
+    "nombresEquipos": "Equipos", "motivoCancelacion": "Motivo de cancelación",
+    "notaPostquirurgica": "Nota postquirúrgica",
+    "usuario": "Usuario", "nombre": "Nombre", "rol": "Rol", "activo": "Activo", "especialidad": "Especialidad",
+    "permanenciaFinalizadasMin": "Minutos que se ven las finalizadas",
 }
 
 
@@ -57,7 +61,8 @@ def autor(b: Bitacora) -> str:
     return f"{b.usuarioRol.lower()}:{b.usuarioNombre.replace(' ', '_')}"
 
 
-_ORDEN = {campo: i for i, campo in enumerate(CAMPOS_CIRUGIA + ["motivoCancelacion"] + CAMPOS_USUARIO)}
+_ORDEN = {campo: i for i, campo in enumerate(
+    CAMPOS_CIRUGIA + ["motivoCancelacion", "notaPostquirurgica"] + CAMPOS_USUARIO + ["especialidad"])}
 
 
 def resumen(b: Bitacora) -> str:

@@ -53,11 +53,34 @@ export const botonesDescarga = (datos, prefijo = "", etiquetaAria = "") => (esAd
 
 /* ---------- Formulario de cirugía (alta y edición) ---------- */
 const QUIROFANOS = ["Quirófano 1", "Quirófano 2", "Quirófano 3"];
-const CIRUJANOS = ["Dr. Roberto Gómez", "Dra. Sofía Martínez", "Dr. Alejandro Ruiz", "Dra. Elena Navarro"]; // luego: catálogo del backend
 const OBLIGATORIOS = [
   ["nombrePaciente", "el nombre del paciente"], ["edad", "la edad"], ["sexo", "el sexo"],
-  ["procedimiento", "el procedimiento"], ["cirujano", "el cirujano"], ["fechaCirugia", "la fecha y hora"],
+  ["procedimiento", "el procedimiento"], ["fechaCirugia", "la fecha y hora"],
 ];
+const BAJA = " (dado de baja)";
+
+/** Lista cerrada: los médicos activos del catálogo, más el que ya tenía la cirugía aunque lo hayan dado de baja.
+    Una cirugía anterior al catálogo (sin médico) conserva su cirujano como primera opción. */
+function opcionesMedico(r) {
+  const medicos = estado.medicos.filter(m => m.activo || m.id === r.medicoId);
+  const anterior = r.id && r.medicoId == null;
+  const primera = anterior
+    ? `<option value="" data-anterior selected>${esc(r.cirujano)} (registro anterior)</option>`
+    : `<option value="">${medicos.length ? "Seleccionar" : "Sin médicos: el administrador debe darlos de alta"}</option>`;
+  return primera + medicos.map(m => `<option value="${m.id}" ${m.id === r.medicoId ? "selected" : ""}>`
+    + `${esc(m.nombre)} · ${esc(m.especialidad)}${m.activo ? "" : BAJA}</option>`).join("");
+}
+
+/** Casillas de equipos (selección múltiple): los activos más los que ya tenía la cirugía. */
+function casillasEquipos(p, r) {
+  const actuales = new Set((r.equipos ?? []).map(e => e.id));
+  const equipos = estado.equipos.filter(e => e.activo || actuales.has(e.id));
+  const contenido = equipos.length
+    ? equipos.map(e => `<label><input type="checkbox" value="${e.id}" ${actuales.has(e.id) ? "checked" : ""}>
+        <span>${esc(e.nombre)}${e.activo ? "" : BAJA}</span></label>`).join("")
+    : `<span class="mut">No hay equipos en el catálogo.</span>`;
+  return `<fieldset class="f ancho equipos"><legend>Equipos</legend><div class="eq-lista" id="${p}eq">${contenido}</div></fieldset>`;
+}
 
 const opciones = (lista, actual) => lista.map(x => `<option ${x === actual ? "selected" : ""}>${x}</option>`).join("");
 
@@ -87,7 +110,7 @@ export function formulario(p, r = {}, { edicion = false, columna = false } = {})
     ${campo("ed", "Edad", `<input id="${p}ed" type="number" min="0" max="${EDAD_MAX}" step="1" inputmode="numeric" value="${r.edad ?? ""}">`)}
     ${campo("sx", "Sexo", `<select id="${p}sx">${sexos}</select>`)}
     ${campo("p", "Procedimiento", `<input id="${p}p" value="${esc(r.procedimiento)}">`)}
-    ${campo("ci", "Cirujano", `<input id="${p}ci" list="lista-cirujanos" value="${esc(r.cirujano)}">`)}
+    ${campo("ci", "Cirujano", `<select id="${p}ci">${opcionesMedico(r)}</select>`)}
     ${campo("q", "Quirófano", `<select id="${p}q">${opciones(QUIROFANOS, r.quirofano)}</select>`)}
     ${campo("f", "Fecha y hora", campoFecha(`${p}f`, (r.fechaCirugia || fechaPorDefecto()).slice(0, 16)), `${p}fb`)}
     ${campo("d", "Duración estimada", `<select id="${p}d">${duraciones}</select>`)}
@@ -98,23 +121,29 @@ export function formulario(p, r = {}, { edicion = false, columna = false } = {})
       undefined, "", conAseguradora ? "" : "hidden")}
     ${campo("dx", "Diagnóstico", `<textarea id="${p}dx" rows="3">${esc(r.diagnostico)}</textarea>`, undefined, "ancho")}
     ${campo("se", "Servicios especiales", `<textarea id="${p}se" rows="3">${esc(r.serviciosEspeciales)}</textarea>`, undefined, "ancho")}
-  </div><datalist id="lista-cirujanos">${CIRUJANOS.map(c => `<option value="${c}">`).join("")}</datalist>
-  <datalist id="lista-aseguradoras">${estado.aseguradoras.map(a => `<option value="${esc(a)}">`).join("")}</datalist>`;
+    ${casillasEquipos(p, r)}
+  </div><datalist id="lista-aseguradoras">${estado.aseguradoras.map(a => `<option value="${esc(a)}">`).join("")}</datalist>`;
 }
 
 /** Lee el formulario `p`. Devuelve { datos, error }; `error` es un mensaje en español o null. */
 export function leerFormulario(p, edicion) {
   const v = id => $(p + id).value.trim();
   const edad = v("ed");
+  const medico = $(p + "ci");
   const datos = {
     nombrePaciente: v("n"), edad: edad === "" ? null : Number(edad), sexo: v("sx"),
-    procedimiento: v("p"), cirujano: v("ci"), quirofano: v("q"), fechaCirugia: v("f"),
+    procedimiento: v("p"), medicoId: medico.value ? Number(medico.value) : null, quirofano: v("q"), fechaCirugia: v("f"),
     duracionEstimada: Number(v("d")), aseguradora: v("tp") === PARTICULAR ? PARTICULAR : v("a"),
     diagnostico: v("dx") || null, serviciosEspeciales: v("se") || null,
+    equipoIds: [...document.querySelectorAll(`#${p}eq input:checked`)].map(c => Number(c.value)),
   };
   if (edicion) datos.estatus = v("e");
   const falta = OBLIGATORIOS.find(([k]) => datos[k] == null || datos[k] === ""); // edad 0 es válida
   if (falta) return { datos, error: `Falta ${falta[1]}` };
+  // Sin médico solo se permite conservar el cirujano de una cirugía anterior al catálogo
+  if (datos.medicoId == null && !(edicion && "anterior" in medico.selectedOptions[0].dataset)) {
+    return { datos, error: "Falta el cirujano" };
+  }
   if (!datos.aseguradora) return { datos, error: "Falta el nombre de la aseguradora" };
   if (!Number.isInteger(datos.edad) || datos.edad < 0 || datos.edad > EDAD_MAX) {
     return { datos, error: `La edad debe ser un número entero entre 0 y ${EDAD_MAX}` };

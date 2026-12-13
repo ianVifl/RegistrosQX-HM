@@ -4,6 +4,7 @@ from datetime import datetime
 import pytest
 
 from app import crud
+from app.models import Medico
 from app.scheduler import segundos_hasta_siguiente_corte
 
 AHORA = datetime(2026, 10, 20, 10, 0)
@@ -12,7 +13,7 @@ AHORA = datetime(2026, 10, 20, 10, 0)
 def nueva(db, inicio, duracion=60, estatus="PROGRAMADA"):
     c = crud.crearRegistroCirugia(
         db, nombrePaciente="Paciente", edad=30, sexo="MASCULINO", fechaCirugia=inicio,
-        procedimiento="Apendicectomía", duracionEstimada=duracion, cirujano="Dr. Roberto Gómez",
+        procedimiento="Apendicectomía", duracionEstimada=duracion, medico=db.get(Medico, 1), equipos=[],
         quirofano="Quirófano 1", aseguradora="No", serviciosEspeciales=None, diagnostico=None,
     )
     if estatus != "PROGRAMADA":

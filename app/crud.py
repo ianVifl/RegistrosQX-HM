@@ -5,9 +5,9 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Query, Session
 
 from app import bitacora, config
-from app.bitacora import CAMPOS_CIRUGIA, CAMPOS_USUARIO
-from app.models import Bitacora, Cirugia, Usuario
-from app.schemas import CANCELADA, es_particular
+from app.bitacora import CAMPOS_CIRUGIA, CAMPOS_EQUIPO, CAMPOS_MEDICO, CAMPOS_USUARIO
+from app.models import Bitacora, Cirugia, Configuracion, Equipo, Medico, Usuario
+from app.schemas import CANCELADA, FINALIZADA, es_particular
 
 
 def paginar(consulta: Query, pagina: int, tamano: int) -> dict:
@@ -27,7 +27,8 @@ def crearRegistroCirugia(
     fechaCirugia: datetime,
     procedimiento: str,
     duracionEstimada: int,
-    cirujano: str,
+    medico: Medico,
+    equipos: list[Equipo],
     quirofano: str,
     aseguradora: str | None,
     serviciosEspeciales: str | None,
@@ -41,7 +42,9 @@ def crearRegistroCirugia(
         fechaCirugia=fechaCirugia,
         procedimiento=procedimiento,
         duracionEstimada=duracionEstimada,
-        cirujano=cirujano,
+        medico=medico,
+        cirujano=medico.nombre,  # copia del nombre: búsquedas y reportes leen siempre esta columna
+        equipos=equipos,
         estatus="PROGRAMADA",  # regla de negocio: todo alta nace programada
         quirofano=quirofano,
         aseguradora=aseguradora,
@@ -143,7 +146,8 @@ def modificarRegistroCirugia(
     fechaCirugia: datetime,
     procedimiento: str,
     duracionEstimada: int,
-    cirujano: str,
+    medico: Medico | None,
+    equipos: list[Equipo],
     estatus: str,
     quirofano: str,
     aseguradora: str | None,
@@ -151,6 +155,7 @@ def modificarRegistroCirugia(
     diagnostico: str | None,
     autor: Usuario | None = None,
 ) -> Cirugia | None:
+    """`medico` None: la cirugía es anterior al catálogo y conserva el cirujano que tenía como texto."""
     cirugia = db.get(Cirugia, cirugia_id)
     if cirugia:
         antes = bitacora.instantanea(cirugia, CAMPOS_CIRUGIA)
@@ -160,8 +165,11 @@ def modificarRegistroCirugia(
         cirugia.fechaCirugia = fechaCirugia
         cirugia.procedimiento = procedimiento
         cirugia.duracionEstimada = duracionEstimada
-        cirugia.cirujano = cirujano
-        cirugia.estatus = estatus
+        if medico is not None:
+            cirugia.medico = medico
+            cirugia.cirujano = medico.nombre
+        cirugia.equipos = equipos
+        _aplicar_estatus(cirugia, estatus)
         cirugia.quirofano = quirofano
         cirugia.aseguradora = aseguradora
         cirugia.serviciosEspeciales = serviciosEspeciales
@@ -188,8 +196,21 @@ def _cambiar_estatus(db: Session, cirugia: Cirugia, estatus: str, autor: Usuario
     if cirugia.estatus == estatus:
         return
     bitacora.registrar(db, autor, "CAMBIAR_ESTATUS", "CIRUGIA", cirugia.id, {"estatus": [cirugia.estatus, estatus]})
-    cirugia.estatus = estatus
+    _aplicar_estatus(cirugia, estatus)
     _marcar_actualizacion(cirugia, autor)
+
+
+def _aplicar_estatus(cirugia: Cirugia, estatus: str) -> None:
+    """Asigna el estatus y lleva `finalizadaEn`: la hora en que pasó a FINALIZADA (por el scheduler o a mano).
+
+    El Dashboard la usa para mostrar la finalizada durante el tiempo configurado. Si deja de estar
+    finalizada se borra, y si se vuelve a finalizar cuenta desde ese momento.
+    """
+    if estatus == FINALIZADA and cirugia.estatus != FINALIZADA:
+        cirugia.finalizadaEn = config.ahora()
+    elif estatus != FINALIZADA:
+        cirugia.finalizadaEn = None
+    cirugia.estatus = estatus
 
 
 def _marcar_actualizacion(cirugia: Cirugia, autor: Usuario | None) -> None:
@@ -233,7 +254,7 @@ def cancelarCirugia(db: Session, cirugia: Cirugia, motivo: str, autor: Usuario) 
     """Las cirugías no se borran: quedan CANCELADAS con su motivo y siguen en los reportes."""
     bitacora.registrar(db, autor, "CANCELAR", "CIRUGIA", cirugia.id,
                        {"estatus": [cirugia.estatus, CANCELADA], "motivoCancelacion": motivo})
-    cirugia.estatus = CANCELADA
+    _aplicar_estatus(cirugia, CANCELADA)
     cirugia.motivoCancelacion = motivo
     _marcar_actualizacion(cirugia, autor)
     db.commit()
@@ -251,6 +272,93 @@ def reactivarCirugia(db: Session, cirugia: Cirugia, autor: Usuario) -> Cirugia:
     db.commit()
     db.refresh(cirugia)
     return cirugia
+
+
+def guardarNota(db: Session, cirugia: Cirugia, nota: str | None, autor: Usuario) -> Cirugia:
+    """Nota postquirúrgica (texto libre). Se puede corregir siempre; cada cambio queda en la bitácora."""
+    if cirugia.notaPostquirurgica != nota:
+        bitacora.registrar(db, autor, "EDITAR", "CIRUGIA", cirugia.id,
+                           {"notaPostquirurgica": [cirugia.notaPostquirurgica, nota]})
+        cirugia.notaPostquirurgica = nota
+        _marcar_actualizacion(cirugia, autor)
+    db.commit()
+    db.refresh(cirugia)
+    return cirugia
+
+
+# ---------- Catálogos: médicos y equipos ----------
+# Solo los administra el admin. No se borran (hay cirugías que los referencian): se desactivan y dejan
+# de aparecer en el formulario, pero las cirugías que ya los tenían los conservan.
+
+def listarCatalogo(db: Session, modelo) -> list:
+    return db.query(modelo).order_by(modelo.activo.desc(), modelo.nombre).all()
+
+
+def buscarPorNombre(db: Session, modelo, nombre: str):
+    """La collation utf8mb4_unicode_ci ignora mayúsculas y acentos: "Dr. Pérez" y "dr. perez" son el mismo."""
+    return db.query(modelo).filter(modelo.nombre == nombre).first()
+
+
+def _campos_bitacora(modelo) -> list[str]:
+    return CAMPOS_MEDICO if modelo is Medico else CAMPOS_EQUIPO
+
+
+def _entidad(modelo) -> str:
+    return "MEDICO" if modelo is Medico else "EQUIPO"
+
+
+def crearEnCatalogo(db: Session, modelo, autor: Usuario, **campos):
+    ahora = config.ahora()
+    nuevo = modelo(**campos, activo=True, creadoEn=ahora, actualizadoEn=ahora)
+    db.add(nuevo)
+    db.flush()
+    bitacora.registrar(db, autor, "CREAR", _entidad(modelo), nuevo.id, bitacora.instantanea(nuevo, _campos_bitacora(modelo)))
+    db.commit()
+    db.refresh(nuevo)
+    return nuevo
+
+
+def actualizarEnCatalogo(db: Session, obj, autor: Usuario, accion: str = "EDITAR", **campos):
+    modelo = type(obj)
+    antes = bitacora.instantanea(obj, _campos_bitacora(modelo))
+    for campo, valor in campos.items():
+        setattr(obj, campo, valor)
+    cambios = bitacora.diferencias(antes, bitacora.instantanea(obj, _campos_bitacora(modelo)))
+    if cambios:
+        obj.actualizadoEn = config.ahora()
+        bitacora.registrar(db, autor, accion, _entidad(modelo), obj.id, cambios)
+        if modelo is Medico and "nombre" in cambios:
+            # Corregir el nombre del médico lo corrige en sus cirugías (las previas al catálogo no tienen médico).
+            db.query(Cirugia).filter(Cirugia.medicoId == obj.id).update(
+                {Cirugia.cirujano: obj.nombre}, synchronize_session=False)
+    db.commit()
+    db.refresh(obj)
+    return obj
+
+
+# ---------- Configuración ----------
+
+PERMANENCIA = "permanencia_finalizadas_min"
+PERMANENCIA_POR_DEFECTO = 60
+
+
+def obtenerPermanencia(db: Session) -> int:
+    """Minutos que una cirugía finalizada sigue en el Dashboard. Si nunca se configuró, 60."""
+    fila = db.get(Configuracion, PERMANENCIA)
+    return int(fila.valor) if fila else PERMANENCIA_POR_DEFECTO
+
+
+def guardarPermanencia(db: Session, minutos: int, autor: Usuario) -> int:
+    anterior = obtenerPermanencia(db)
+    if minutos != anterior:
+        fila = db.get(Configuracion, PERMANENCIA)
+        if fila:
+            fila.valor = str(minutos)
+        else:
+            db.add(Configuracion(clave=PERMANENCIA, valor=str(minutos)))
+        bitacora.registrar(db, autor, "EDITAR", "CONFIGURACION", None, {"permanenciaFinalizadasMin": [anterior, minutos]})
+        db.commit()
+    return minutos
 
 
 # ---------- Usuarios ----------

@@ -50,10 +50,14 @@ COLUMNAS_XLSX = [
     ("Diagnóstico", lambda c: c.diagnostico, None),
     ("Servicios especiales", lambda c: c.serviciosEspeciales, None),
     ("Cirujano", lambda c: c.cirujano, None),
+    ("Especialidad", lambda c: c.especialidad or estadisticas.SIN_ESPECIALIDAD, None),
+    ("Equipos", lambda c: c.nombresEquipos, None),
     ("Tipo de pago", _tipo_pago, None),
     ("Aseguradora", lambda c: normalizar_aseguradora(c.aseguradora), None),
     ("Estatus", lambda c: c.estatus, None),
     ("Motivo de cancelación", lambda c: c.motivoCancelacion, None),
+    ("Finalizada el", lambda c: c.finalizadaEn, FECHA_HORA),
+    ("Nota postquirúrgica", lambda c: c.notaPostquirurgica, None),
     ("Capturista", lambda c: c.capturista, None),
     ("Capturada el", lambda c: c.fechaDeRegistro, FECHA_HORA),
     ("Días de anticipación", lambda c: (c.fechaCirugia.date() - c.fechaDeRegistro.date()).days, None),
@@ -69,7 +73,7 @@ COLUMNAS_PDF = [
     ("Procedimiento", lambda c: c.procedimiento),
     ("Diagnóstico", lambda c: c.diagnostico or ""),
     ("Servicios especiales", lambda c: c.serviciosEspeciales or ""),
-    ("Cirujano", lambda c: c.cirujano),
+    ("Cirujano", lambda c: f"{c.cirujano}\n{c.especialidad}" if c.especialidad else c.cirujano),
     ("Duración (min)", lambda c: c.duracionEstimada),
     ("Estatus", lambda c: c.estatus),
     ("Aseguradora", lambda c: normalizar_aseguradora(c.aseguradora)),
@@ -77,12 +81,20 @@ COLUMNAS_PDF = [
     ("Capturada", lambda c: f"{c.fechaDeRegistro:%d/%m/%Y}\n{c.fechaDeRegistro:%H:%M}"),
 ]
 # Mínimos medidos con reportlab.pdfbase.pdfmetrics.stringWidth (texto + 6 pt de padding), para que ninguna palabra
-# se parta: "Quirófano 1" 48, "Apendicectomía" 64, "transoperatorio" 60, "Duración" 41, "PROGRAMADA" 64, "Aseguradora" 56.
-ANCHOS_PDF = [50, 50, 94, 80, 82, 74, 74, 42, 64, 58, 62, 52]
+# se parta: "Quirófano 1" 48, "Apendicectomía" 64, "transoperatorio" 60, "Duración" 41, "PROGRAMADA" 64, "Aseguradora" 56,
+# "Otorrinolaringología" 77 (la especialidad va bajo el nombre del cirujano).
+ANCHOS_PDF = [50, 50, 94, 80, 80, 70, 80, 42, 64, 58, 62, 52]
 
 # Con alguna cancelada se agrega el motivo y las demás columnas se angostan.
 COLUMNAS_PDF_CON_MOTIVO = COLUMNAS_PDF + [("Motivo de cancelación", lambda c: c.motivoCancelacion or "")]
-ANCHOS_PDF_CON_MOTIVO = [48, 48, 80, 70, 64, 62, 62, 42, 64, 56, 56, 48, 82]
+ANCHOS_PDF_CON_MOTIVO = [48, 48, 76, 66, 62, 60, 78, 42, 64, 56, 56, 48, 78]
+
+
+def detalle_pdf(c) -> str:
+    """Equipos y nota postquirúrgica: texto que puede ser largo, en un renglón a todo lo ancho bajo la cirugía."""
+    partes = [f"{etiqueta}: {texto}" for etiqueta, texto in
+              (("Equipos", c.nombresEquipos), ("Nota postquirúrgica", c.notaPostquirurgica)) if texto]
+    return "\n".join(partes)
 
 
 def columnas_pdf(cirugias) -> tuple[list, list]:
@@ -170,7 +182,7 @@ def generar_xlsx(filas, titulo: str, columnas, hoja: str = "Cirugías", resumen:
 
 SECCIONES_RESUMEN = [
     ("Por estatus", "porEstatus"), ("Por quirófano", "porQuirofano"), ("Por cirujano", "porCirujano"),
-    ("Por aseguradora", "porAseguradora"), ("Por sexo", "porSexo"), ("Por grupo de edad", "porGrupoEdad"),
+    ("Por especialidad", "porEspecialidad"), ("Por equipo", "porEquipo"), ("Por aseguradora", "porAseguradora"), ("Por sexo", "porSexo"), ("Por grupo de edad", "porGrupoEdad"),
     ("Por día de la semana", "porDiaSemana"), ("Por mes", "porMes"), ("Por capturista", "porCapturista"),
 ]
 
@@ -205,7 +217,8 @@ def _hoja_resumen(wb, titulo: str, r: dict) -> None:
     ws.column_dimensions["C"].width = 10
 
 
-def generar_pdf(filas, titulo: str, columnas, anchos) -> bytes:
+def generar_pdf(filas, titulo: str, columnas, anchos, detalle=None) -> bytes:
+    """`detalle(fila)`: texto opcional que se agrega en un renglón a todo lo ancho debajo de la fila."""
     estilos = getSampleStyleSheet()
     celda = ParagraphStyle("celda", parent=estilos["BodyText"], fontSize=8, leading=10)
     cabecera = ParagraphStyle("cab", parent=celda, textColor=colors.white, fontName="Helvetica-Bold")
@@ -215,7 +228,17 @@ def generar_pdf(filas, titulo: str, columnas, anchos) -> bytes:
         return Paragraph(escape(str(valor)).replace("\n", "<br/>"), estilo)
 
     datos = [[p(n, cabecera) for n, _ in columnas]]
-    datos += [[p(f(fila), celda) for _, f in columnas] for fila in filas]
+    estilo_detalle = []
+    fondo = colors.HexColor("#F4F6FA")
+    for i, fila in enumerate(filas):
+        datos.append([p(f(fila), celda) for _, f in columnas])
+        texto = detalle(fila) if detalle else ""
+        if texto:
+            datos.append([p(texto, celda)] + [""] * (len(columnas) - 1))
+            r = len(datos) - 1
+            estilo_detalle.append(("SPAN", (0, r), (-1, r)))
+            # El renglón de detalle lleva el mismo fondo que su cirugía para que se lean como una sola
+            estilo_detalle.append(("BACKGROUND", (0, r - 1), (-1, r), fondo if i % 2 else colors.white))
     tabla = Table(datos, repeatRows=1, colWidths=anchos)
     tabla.setStyle(TableStyle([
         ("LEFTPADDING", (0, 0), (-1, -1), 3),  # muchas columnas: el padding por defecto (6) parte las palabras
@@ -223,7 +246,8 @@ def generar_pdf(filas, titulo: str, columnas, anchos) -> bytes:
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1D4ED8")),
         ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F4F6FA")]),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, fondo]),
+        *estilo_detalle,
     ]))
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=landscape(A4), title=titulo,
@@ -239,7 +263,7 @@ def respuesta_archivo(filas, formato: str, titulo: str, nombre: str,
         contenido = (generar_pdf(filas, titulo, columnas, anchos) if formato == "pdf"
                      else generar_xlsx(filas, titulo, columnas, hoja))
     elif formato == "pdf":
-        contenido = generar_pdf(filas, titulo, *columnas_pdf(filas))
+        contenido = generar_pdf(filas, titulo, *columnas_pdf(filas), detalle=detalle_pdf)
     else:
         contenido = generar_xlsx(filas, titulo, COLUMNAS_XLSX, hoja, resumen=estadisticas.calcular(filas))
     return Response(

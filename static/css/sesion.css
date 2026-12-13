@@ -27,3 +27,9 @@
 .lh.bit,.lr.bit{grid-template-columns:130px 220px 150px 110px 1fr;align-items:start}
 
 @media (max-width:1100px){.lr.bus,.lr.usr,.lr.bit{grid-template-columns:1fr 1fr}.filtros .descarga{margin-left:0}.quien{display:none}}
+
+/* Catálogos de médicos y equipos */
+.lh.cat.med,.lr.cat.med{grid-template-columns:1.4fr 1.2fr 120px 170px}
+.lh.cat.eq,.lr.cat.eq{grid-template-columns:1fr 120px 170px}
+.lr.cat>span:first-child{overflow-wrap:anywhere}
+@media (max-width:1100px){.lr.cat.med,.lr.cat.eq{grid-template-columns:repeat(2,minmax(0,1fr))}}

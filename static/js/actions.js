@@ -3,13 +3,20 @@ import { estado, diaDash, lunes } from "./state.js";
 import { API } from "./api.js";
 import { $, esc, pad, sumarDias, lunesDe, PARTICULAR } from "./utils.js";
 import { leerFormulario } from "./components.js";
-import { toast, confirmar, pedirMotivo } from "./ui.js";
+import { toast, confirmar, pedirMotivo, elegirPermanencia } from "./ui.js";
 import { cargar, render } from "./app.js";
 
 const buscar = id => estado.datos.find(r => r.id === id);
 
 /** Sugerencias del campo "Nombre de la aseguradora"; se recargan tras guardar por si se escribió una nueva. */
 export const cargarAseguradoras = () => API.aseguradoras().then(lista => { estado.aseguradoras = lista; }, () => {});
+
+/** Lo que necesita el formulario de cirugía: aseguradoras usadas y catálogos de médicos y equipos. */
+export const cargarCatalogos = () => Promise.all([
+  cargarAseguradoras(),
+  API.catalogo("medicos").then(lista => { estado.medicos = lista; }),
+  API.catalogo("equipos").then(lista => { estado.equipos = lista; }),
+]);
 
 async function ejecutar(operacion, mensajeOk, alTerminar) {
   try {
@@ -53,6 +60,16 @@ const acciones = {
     const nombre = esc(buscar(id)?.nombrePaciente ?? "este registro");
     if (!await confirmar({ titulo: "Guardar cambios", mensaje: `Se actualizará el registro de <b>${nombre}</b>.`, boton: "Guardar" })) return;
     await ejecutar(() => API.modificar(id, datos).then(cargarAseguradoras), "Cambios guardados", () => { estado.abierto = null; });
+  },
+  async nota(b) {
+    const id = Number(b.dataset.id);
+    await ejecutar(() => API.guardarNota(id, $("xnota").value), "Nota postquirúrgica guardada");
+  },
+  /** Minutos que las finalizadas siguen en el Dashboard: un solo ajuste para todas las pantallas. */
+  async permanencia() {
+    const minutos = await elegirPermanencia(estado.permanencia);
+    if (minutos === null || minutos === estado.permanencia) return;
+    await ejecutar(() => API.guardarConfiguracion({ permanenciaFinalizadasMin: minutos }), "Ajuste guardado para todas las pantallas");
   },
   async cancelar(b) {
     const id = Number(b.dataset.id);

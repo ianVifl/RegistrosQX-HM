@@ -17,3 +17,5 @@
 .nx{display:grid;grid-template-columns:70px 1fr auto;gap:12px;align-items:center;padding:14px 12px;border-bottom:1px solid var(--line)}.nx:last-child{border:0}
 .nx .h{font-weight:800;font-size:19px;color:var(--brand);font-variant-numeric:tabular-nums}
 .toolbar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:14px}.toolbar .legend{margin:0}
+.ajuste-fin{margin-left:auto}.ajuste-fin+.pager{margin-left:0}
+.nx-fin{opacity:.7}.fin-h{margin-top:18px}

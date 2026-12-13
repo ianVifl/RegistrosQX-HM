@@ -3,7 +3,7 @@ import { API, irAlLogin } from "./api.js";
 import { IC } from "./icons.js";
 import { $, hm, pad, nombreDia, hoy } from "./utils.js";
 import { cargar, render, refrescar, transicion, TEMAS } from "./app.js";
-import { iniciarAcciones, cargarAseguradoras } from "./actions.js";
+import { iniciarAcciones } from "./actions.js";
 import { iniciarCalendario } from "./calendario.js";
 
 const raiz = document.documentElement;
@@ -19,7 +19,7 @@ estado.usuario = await API.yo();
 const permitidas = paginasPermitidas();
 if (!permitidas.includes(estado.pagina)) estado.pagina = permitidas[0];
 document.querySelectorAll(".nav a[data-p]").forEach(a => { a.hidden = !permitidas.includes(a.dataset.p); });
-$("lUsuarios").hidden = !esAdmin();
+$("lAdmin").hidden = !esAdmin();
 $("quien").textContent = estado.usuario.nombre;
 $("quien").title = `Sesión: ${estado.usuario.usuario} (${estado.usuario.rol.toLowerCase()})`;
 $("bSalir").innerHTML = IC.salir;
@@ -27,7 +27,6 @@ $("bSalir").onclick = () => API.logout().finally(irAlLogin);
 
 iniciarAcciones();
 iniciarCalendario();
-if (permitidas.includes("reg")) await cargarAseguradoras(); // antes del primer render: el formulario las sugiere
 
 /* Navegación y botones cíclicos de tema y vista */
 document.querySelectorAll(".nav a[data-p]").forEach(a => a.addEventListener("click", e => {

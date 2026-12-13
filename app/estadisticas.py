@@ -14,6 +14,7 @@ MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
 ESTATUS = {"PROGRAMADA": "En espera", "EN PROGRESO": "En progreso", "FINALIZADA": "Finalizada", "CANCELADA": "Cancelada"}
 SEXO = {"FEMENINO": "Femenino", "MASCULINO": "Masculino"}
 TOP_CIRUJANOS = 5
+SIN_ESPECIALIDAD = "Sin especificar"  # cirugías anteriores al catálogo de médicos
 
 
 def grupo_edad(edad: int) -> str:
@@ -52,6 +53,9 @@ def calcular(cirugias) -> dict:
         "porAseguradora": _conteo(aseguradoras),
         "porCirujano": por_cirujano,
         "topCirujanos": por_cirujano[:TOP_CIRUJANOS],
+        "porEspecialidad": _conteo(Counter(c.especialidad or SIN_ESPECIALIDAD for c in cirugias)),
+        # Una cirugía con 3 equipos suma 1 a cada uno: cuenta en cuántas cirugías se usó cada equipo
+        "porEquipo": _conteo(Counter(e.nombre for c in cirugias for e in c.equipos)),
         "porQuirofano": _conteo(Counter(c.quirofano for c in cirugias)),
         "porSexo": _conteo(Counter(SEXO.get(c.sexo, c.sexo) for c in cirugias)),
         "porGrupoEdad": _conteo(Counter(grupo_edad(c.edad) for c in cirugias)),

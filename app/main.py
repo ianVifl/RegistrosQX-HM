@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import realtime
 from app.config import CORS_ORIGINS, STATIC_DIR
-from app.routers import auth, bitacora, cirugias, estadisticas, reportes, usuarios
+from app.routers import auth, bitacora, catalogos, cirugias, configuracion, estadisticas, reportes, usuarios
 from app.scheduler import ciclo_estatus
 
 log = logging.getLogger(__name__)
@@ -65,6 +65,9 @@ app.include_router(reportes.router)
 app.include_router(usuarios.router)
 app.include_router(bitacora.router)
 app.include_router(estadisticas.router)
+app.include_router(catalogos.medicos)
+app.include_router(catalogos.equipos)
+app.include_router(configuracion.router)
 app.include_router(realtime.router)
 
 # Siempre al final: el mount en "/" captura todo lo que no coincidió antes.

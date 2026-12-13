@@ -39,7 +39,7 @@ def test_alta_rechaza_valores_invalidos(crear, campo, valor):
 
 @pytest.mark.parametrize("campo", [
     "nombrePaciente", "edad", "sexo", "fechaCirugia", "procedimiento",
-    "duracionEstimada", "cirujano", "quirofano",
+    "duracionEstimada", "medicoId", "quirofano",
 ])
 def test_alta_exige_campos_obligatorios(client, base, campo):
     del base[campo]

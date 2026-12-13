@@ -165,3 +165,38 @@ def test_columnas_del_pdf_caben_en_la_hoja():
                              (exports.COLUMNAS_PDF_CON_MOTIVO, exports.ANCHOS_PDF_CON_MOTIVO)]:
         assert len(columnas) == len(anchos)
         assert sum(anchos) <= 782  # A4 horizontal (842 pt) menos 30 pt de margen por lado
+
+
+def test_xlsx_con_medico_equipos_finalizacion_y_nota(client, crear):
+    arco = client.post("/equipos", json={"nombre": "Arco en C"}).json()["id"]
+    torre = client.post("/equipos", json={"nombre": "Torre de laparoscopía"}).json()["id"]
+    cid = crear(equipoIds=[arco, torre]).json()["id"]
+    client.patch(f"/cirugias/{cid}/estatus", json={"estatus": "FINALIZADA"})
+    client.put(f"/cirugias/{cid}/nota", json={"nota": "Sin complicaciones"})
+
+    r = client.get(f"/cirugias/{cid}/exportar", params={"formato": "xlsx"})
+    (fila,) = filas_xlsx(r.content)
+
+    assert fila["Especialidad"] == "Cirugía general"
+    assert fila["Equipos"] == "Arco en C, Torre de laparoscopía"
+    assert fila["Finalizada el"] is not None
+    assert fila["Nota postquirúrgica"] == "Sin complicaciones"
+    resumen = {f[0].value: f[1].value for f in load_workbook(io.BytesIO(r.content))["Resumen"].iter_rows() if f[0].value}
+    assert (resumen["Cirugía general"], resumen["Arco en C"]) == (1, 1)
+
+
+def test_pdf_agrega_renglon_de_equipos_y_nota(client, crear):
+    from app import exports
+    from app.models import Cirugia
+    from app.database import SessionLocal
+
+    arco = client.post("/equipos", json={"nombre": "Arco en C"}).json()["id"]
+    con, sin = crear(equipoIds=[arco]).json()["id"], crear(quirofano="Quirófano 2").json()["id"]
+    client.patch(f"/cirugias/{con}/estatus", json={"estatus": "FINALIZADA"})
+    client.put(f"/cirugias/{con}/nota", json={"nota": "Sin complicaciones"})
+
+    with SessionLocal() as db:
+        assert exports.detalle_pdf(db.get(Cirugia, con)) == "Equipos: Arco en C\nNota postquirúrgica: Sin complicaciones"
+        assert exports.detalle_pdf(db.get(Cirugia, sin)) == ""
+    r = client.get("/reportes/exportar", params={"formato": "pdf", "desde": "2026-10-20", "hasta": "2026-10-20"})
+    assert r.status_code == 200 and r.content.startswith(b"%PDF")

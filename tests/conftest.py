@@ -18,7 +18,7 @@ from sqlalchemy import create_engine, text
 from app import config, seguridad
 from app.database import SessionLocal, engine
 from app.main import app
-from app.models import Usuario
+from app.models import Medico, Usuario
 
 RAIZ = Path(__file__).resolve().parent.parent
 
@@ -56,7 +56,7 @@ def bd_limpia():
     ahora = config.ahora()
     with engine.begin() as conn:
         conn.execute(text("SET FOREIGN_KEY_CHECKS = 0"))  # TRUNCATE no se permite en tablas referenciadas por FK
-        for tabla in ("bitacora", "cirugias", "usuarios"):
+        for tabla in ("bitacora", "cirugia_equipos", "cirugias", "equipos", "medicos", "configuracion", "usuarios"):
             conn.execute(text(f"TRUNCATE TABLE {tabla}"))
         conn.execute(text("SET FOREIGN_KEY_CHECKS = 1"))
     with SessionLocal() as db:
@@ -65,6 +65,22 @@ def bd_limpia():
             for u, (n, r) in USUARIOS.items()
         )
         db.commit()
+    medico_id(CIRUJANO)  # id 1: TRUNCATE reinicia el AUTO_INCREMENT
+
+
+CIRUJANO = "Dra. Sofía Martínez"
+
+
+def medico_id(nombre: str, especialidad: str = "Cirugía general", activo: bool = True) -> int:
+    """Id del médico con ese nombre; si no existe en el catálogo, lo da de alta."""
+    with SessionLocal() as db:
+        medico = db.query(Medico).filter(Medico.nombre == nombre).first()
+        if medico is None:
+            ahora = config.ahora()
+            medico = Medico(nombre=nombre, especialidad=especialidad, activo=activo, creadoEn=ahora, actualizadoEn=ahora)
+            db.add(medico)
+            db.commit()
+        return medico.id
 
 
 @pytest.fixture
@@ -102,7 +118,7 @@ CIRUGIA = {
     "fechaCirugia": "2026-10-20T09:00",
     "procedimiento": "Colecistectomía",
     "duracionEstimada": 120,
-    "cirujano": "Dra. Sofía Martínez",
+    "medicoId": 1,  # Dra. Sofía Martínez, creada por bd_limpia
     "quirofano": "Quirófano 1",
     "aseguradora": "GNP",
     "diagnostico": "Colelitiasis",
@@ -117,8 +133,13 @@ def base():
 
 @pytest.fixture
 def crear(client):
-    """Da de alta una cirugía con los datos base, sobrescribiendo los campos indicados."""
+    """Da de alta una cirugía con los datos base, sobrescribiendo los campos indicados.
+
+    `cirujano="Dr. X"` es un atajo: usa (o da de alta) ese médico del catálogo.
+    """
     def _crear(**cambios):
+        if "cirujano" in cambios:
+            cambios["medicoId"] = medico_id(cambios.pop("cirujano"))
         return client.post("/cirugias", json={**CIRUGIA, **cambios})
     return _crear
 
