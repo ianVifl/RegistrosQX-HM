@@ -1,7 +1,7 @@
 import { estado, lunes, mesReporte, esAdmin } from "../state.js";
 import { IC } from "../icons.js";
 import { esc, hm, inicio, agruparPorDia, nombreDia, rangoSemana, sumarDias, ESTATUS, MESES, PRIMER_ANIO, rangoMes, realizadas, infoEstatus } from "../utils.js";
-import { pill, seg, asegurada, kpi, vacio, leyenda, pager, botonesDescarga, datosPaciente } from "../components.js";
+import { pill, segNombre, asegurada, kpi, vacio, leyenda, pager, botonesDescarga, datosPaciente } from "../components.js";
 
 const SIN_DATOS = vacio("No hay cirugías en esta semana.");
 const semana = () => ({ desde: lunes(), hasta: sumarDias(lunes(), 6) });
@@ -30,7 +30,7 @@ const procedimiento = r => `${esc(r.procedimiento)}${r.motivoCancelacion ? `<br>
 const conteoTxt = n => `${n} cirugía${n > 1 ? "s" : ""}`;
 const filaTabla = r => `<div class="lr adm"><span class="t">${hm(inicio(r))}</span>
   <span><b>${esc(r.nombrePaciente)}</b><br><span class="mut">${datosPaciente(r)}</span></span><span>${procedimiento(r)}</span>
-  <span class="t-q">${esc(r.quirofano)}</span>${pill(r)}${seg(r)}
+  <span class="t-q">${esc(r.quirofano)}</span>${pill(r)}${segNombre(r)}
   <span style="display:flex;gap:6px">${botonesDescarga({ id: r.id }, "", r.nombrePaciente)}</span></div>`;
 
 const tabla = () => !estado.datos.length ? SIN_DATOS : `<div class="lst">
@@ -43,7 +43,7 @@ const tarjetas = () => !estado.datos.length ? SIN_DATOS : agruparPorDia(estado.d
   <div class="cards3">${filas.map(r => `<article class="card cm c-${infoEstatus(r).cls}">
     <div class="r"><b>${hm(inicio(r))} ${esc(r.quirofano)}</b>${pill(r)}</div>
     <div><b>${procedimiento(r)}</b><div class="mut">${esc(r.nombrePaciente)} (${datosPaciente(r)})</div></div>
-    <div class="r">${seg(r)}<span style="display:flex;gap:6px">${botonesDescarga({ id: r.id }, "", r.nombrePaciente)}</span></div></article>`).join("")}</div></section>`).join("");
+    <div class="r">${segNombre(r)}<span style="display:flex;gap:6px">${botonesDescarga({ id: r.id }, "", r.nombrePaciente)}</span></div></article>`).join("")}</div></section>`).join("");
 
 const botonHistorico = () => esAdmin()
   ? `<button class="btn sm" data-a="historico" title="Todas las cirugías registradas, sin límite de fechas">${IC.dl}Histórico completo (XLSX)</button>`
@@ -96,7 +96,7 @@ function resultados() {
 const oBusqueda = vista => () => estado.busqueda ? resultados() : vista();
 
 export const admin = {
-  barra: () => `${buscador()}${leyenda({ canceladas: true })}`,
+  barra: () => `${buscador()}${leyenda({ administracion: true })}`,
   modos: {
     1: oBusqueda(() => `${encabezado()}${kpis()}${tabla()}`),
     2: oBusqueda(() => `<div class="side"><aside class="stk"><div class="card panel">${pager(`Semana del ${rangoSemana(lunes())}`)}

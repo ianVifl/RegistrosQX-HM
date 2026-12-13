@@ -7,7 +7,7 @@ from sqlalchemy.orm import Query, Session
 from app import bitacora, config
 from app.bitacora import CAMPOS_CIRUGIA, CAMPOS_USUARIO
 from app.models import Bitacora, Cirugia, Usuario
-from app.schemas import CANCELADA
+from app.schemas import CANCELADA, es_particular
 
 
 def paginar(consulta: Query, pagina: int, tamano: int) -> dict:
@@ -77,6 +77,12 @@ def obtenerCirugiasPorRango(db: Session, desde: date, hasta: date) -> list[Cirug
 def obtenerTodasLasCirugias(db: Session) -> list[Cirugia]:
     """Todo el historial, de la más antigua a la más reciente (para el reporte histórico)."""
     return db.query(Cirugia).order_by(Cirugia.fechaCirugia.asc(), Cirugia.id.asc()).all()
+
+
+def aseguradorasUsadas(db: Session) -> list[str]:
+    """Nombres de aseguradoras ya registrados, para sugerirlos en el formulario (sin "Particular" ni "No")."""
+    nombres = db.query(Cirugia.aseguradora).distinct().order_by(Cirugia.aseguradora).all()
+    return [n for (n,) in nombres if not es_particular(n)]
 
 
 def obtenerCirugiasPorFecha(db: Session, fecha: date) -> list[Cirugia]:

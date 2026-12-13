@@ -15,6 +15,7 @@ export const estado = {
   usuario: null,   // { nombre, rol, ... } de /auth/yo
   busqueda: null,  // { q, pagina, resultado } en Administración; null = vista normal de la semana
   mesReporte: null, // "YYYY-MM" del reporte mensual en Administración; null = el mes actual
+  aseguradoras: [], // nombres ya usados, sugeridos en el formulario
 };
 
 export const diaDash = () => estado.diaDash ?? hoy();

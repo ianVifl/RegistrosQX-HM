@@ -18,7 +18,7 @@ def test_alta_limpia_texto(crear):
 
     datos = r.json()
     assert datos["nombrePaciente"] == "Ana López"
-    assert datos["aseguradora"] == "No"
+    assert datos["aseguradora"] == "Particular"
     assert datos["diagnostico"] is None
     assert datos["serviciosEspeciales"] is None
 
@@ -157,3 +157,51 @@ def test_listar_rango_invalido_da_400(client, params):
 
 def test_rango_de_31_dias_es_valido(client):
     assert client.get("/cirugias", params={"desde": "2026-10-01", "hasta": "2026-10-31"}).status_code == 200
+
+
+# ---------- Capturista y hora de captura ----------
+
+def test_la_respuesta_incluye_al_capturista(sesion, base, client):
+    id_ = sesion("andrea").post("/cirugias", json=base).json()["id"]
+
+    assert client.get(f"/cirugias/{id_}").json()["capturista"] == "Andrea Villanueva"
+    assert client.get("/cirugias", params={"fecha": "2026-10-20"}).json()[0]["capturista"] == "Andrea Villanueva"
+
+
+def test_hora_de_captura_es_la_de_la_app(crear):
+    from datetime import datetime
+
+    from app import config
+
+    registrada = datetime.fromisoformat(crear().json()["fechaDeRegistro"])
+    assert abs((registrada - config.ahora()).total_seconds()) < 60
+
+
+# ---------- Aseguradora o particular ----------
+
+@pytest.mark.parametrize("enviada, guardada", [
+    ("No", "Particular"), ("sin aseguradora", "Particular"), ("PARTICULAR", "Particular"), (None, "Particular"),
+    ("  GNP  ", "GNP"),
+])
+def test_aseguradora_se_guarda_con_nombre_o_particular(crear, enviada, guardada):
+    assert crear(aseguradora=enviada).json()["aseguradora"] == guardada
+
+
+def test_registros_viejos_con_no_se_muestran_como_particular(client, crear, db):
+    from app.models import Cirugia
+
+    id_ = crear().json()["id"]
+    db.get(Cirugia, id_).aseguradora = "No"  # como se guardaba antes
+    db.commit()
+
+    assert client.get(f"/cirugias/{id_}").json()["aseguradora"] == "Particular"
+
+
+def test_aseguradoras_usadas_para_sugerir(client, crear, sesion):
+    crear(aseguradora="GNP")
+    crear(aseguradora="AXA", quirofano="Quirófano 2")
+    crear(aseguradora="gnp", quirofano="Quirófano 3")  # mismo nombre con otras mayúsculas: una sola sugerencia
+    crear(aseguradora="No", fechaCirugia="2026-10-21T09:00")
+
+    assert client.get("/cirugias/aseguradoras").json() == ["AXA", "GNP"]
+    assert sesion("tv").get("/cirugias/aseguradoras").status_code == 403

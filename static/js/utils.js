@@ -62,6 +62,7 @@ export const ESTATUS = {
   CANCELADA: { cls: "can", txt: "Cancelada" },
 };
 export const CANCELADA = "CANCELADA";
+export const PARTICULAR = "Particular"; // la API devuelve esto cuando no hay aseguradora
 export const MOTIVO_MIN = 8;
 export const MOTIVO_MAX = 500;
 /** Las canceladas se siguen mostrando, pero no cuentan como cirugías que sucedieron. */

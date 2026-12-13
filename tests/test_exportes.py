@@ -3,6 +3,8 @@ import io
 import pytest
 from openpyxl import load_workbook
 
+from tests.conftest import filas_xlsx
+
 
 @pytest.mark.parametrize("formato, firma, tipo", [
     ("pdf", b"%PDF", "application/pdf"),
@@ -59,8 +61,7 @@ def test_historico_completo_xlsx_sin_limite_de_fechas(client, crear):
     assert r.status_code == 200
     assert r.headers["content-type"] == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     assert 'filename="cirugias_historico_completo_' in r.headers["content-disposition"]
-    hoja = load_workbook(io.BytesIO(r.content)).active
-    pacientes = [fila[3].value for fila in hoja.iter_rows(min_row=2)]
+    pacientes = [f["Paciente"] for f in filas_xlsx(r.content)]
     assert pacientes == ["Antigua", "Reciente"]  # de la más antigua a la más reciente
 
 
@@ -120,9 +121,47 @@ def test_reporte_mensual_incluye_solo_ese_mes(client, crear):
 
     libro = load_workbook(io.BytesIO(r.content))
     assert libro.properties.title == "Cirugías de octubre de 2026"
-    assert [fila[3].value for fila in libro.active.iter_rows(min_row=2)] == ["Primer día", "Último día"]
+    assert [f["Paciente"] for f in filas_xlsx(r.content)] == ["Primer día", "Último día"]
 
 
 def test_rango_que_no_es_mes_completo_conserva_su_nombre(client):
     r = client.get("/reportes/exportar", params={"formato": "pdf", "desde": "2026-10-02", "hasta": "2026-10-31"})
     assert 'filename="cirugias_2026-10-02_a_2026-10-31.pdf"' in r.headers["content-disposition"]
+
+
+# ---------- Datos para estadística en el XLSX ----------
+
+def test_xlsx_con_datos_de_captura_y_estadistica(sesion, client, base):
+    sesion("andrea").post("/cirugias", json={**base, "edad": 65})
+
+    r = client.get("/reportes/exportar", params={"formato": "xlsx", "desde": "2026-10-20", "hasta": "2026-10-20"})
+    fila = filas_xlsx(r.content)[0]
+
+    assert fila["Capturista"] == "Andrea Villanueva"
+    assert fila["Capturada el"] is not None and fila["Capturada el"].year >= 2026  # celda de fecha real, no texto
+    assert (fila["Día"], fila["Mes"], fila["Año"]) == ("Martes", "Octubre", 2026)
+    assert (fila["Tipo de pago"], fila["Aseguradora"]) == ("Aseguradora", "GNP")
+    assert fila["Grupo de edad"] == "Adulto mayor (60 o más)"
+    assert str(fila["Hora de inicio"]) == "09:00:00"
+
+
+def test_xlsx_hoja_resumen(client, crear):
+    crear(aseguradora="GNP")
+    crear(aseguradora="No", quirofano="Quirófano 2")
+
+    r = client.get("/reportes/exportar", params={"formato": "xlsx", "desde": "2026-10-20", "hasta": "2026-10-20"})
+    hoja = load_workbook(io.BytesIO(r.content))["Resumen"]
+    valores = {fila[0].value: fila[1].value for fila in hoja.iter_rows(min_row=3) if fila[0].value}
+
+    assert valores["Total de cirugías"] == 2
+    assert valores["Particulares"] == 1
+    assert valores["Aseguradora con más cirugías"] == "GNP (1)"
+    assert valores["Quirófano 2"] == 1
+
+
+def test_columnas_del_pdf_caben_en_la_hoja():
+    from app import exports
+    for columnas, anchos in [(exports.COLUMNAS_PDF, exports.ANCHOS_PDF),
+                             (exports.COLUMNAS_PDF_CON_MOTIVO, exports.ANCHOS_PDF_CON_MOTIVO)]:
+        assert len(columnas) == len(anchos)
+        assert sum(anchos) <= 782  # A4 horizontal (842 pt) menos 30 pt de margen por lado

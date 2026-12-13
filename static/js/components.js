@@ -1,17 +1,23 @@
 // Piezas de UI reutilizadas por las vistas.
 import { IC } from "./icons.js";
 import { campoFecha } from "./calendario.js";
-import { esAdmin } from "./state.js";
-import { $, esc, avance, infoEstatus, ESTATUS, CANCELADA, SEXO, EDAD_MAX, OPCIONES_DURACION, etiquetaDuracion, ajustarDuracion } from "./utils.js";
+import { estado, esAdmin } from "./state.js";
+import { $, esc, avance, infoEstatus, ESTATUS, CANCELADA, PARTICULAR, SEXO, EDAD_MAX, OPCIONES_DURACION, etiquetaDuracion, ajustarDuracion } from "./utils.js";
 
 export const pill = r => {
   const i = infoEstatus(r);
   return `<span class="pill s-${i.cls}">${i.txt}</span>`;
 };
-export const asegurada = r => !!r.aseguradora && r.aseguradora.trim().toLowerCase() !== "no";
+export const asegurada = r => !!r.aseguradora && r.aseguradora !== PARTICULAR;
+/** Dashboard: solo si tiene aseguradora o no, sin el nombre. */
 export const seg = r => asegurada(r)
-  ? `<span class="seg seg-si">${esc(r.aseguradora)}</span>`
+  ? `<span class="seg seg-si">Aseguradora</span>`
   : `<span class="seg seg-no">Sin aseguradora</span>`;
+/** Registro y Administración: el nombre de la aseguradora o "Particular". */
+export const segNombre = r => `<span class="seg ${asegurada(r) ? "seg-si" : "seg-no"}">${esc(r.aseguradora || PARTICULAR)}</span>`;
+/** Quién registró la cirugía. */
+export const capturista = r => r.capturista
+  ? `<div class="cap"><span class="lbl">Capturista</span> ${esc(r.capturista)}</div>` : "";
 export const barra = r => r.estatus === "EN PROGRESO"
   ? `<div class="bar" role="progressbar" aria-valuenow="${avance(r)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${avance(r)}%"></i></div>`
   : "";
@@ -27,11 +33,12 @@ export const motivo = r => r.motivoCancelacion
 export const kpi = (n, t) => `<div class="card kpi"><b>${n}</b><span>${t}</span></div>`;
 export const vacio = msg => `<div class="empty">${msg}</div>`;
 
-/** `canceladas`: el Dashboard nunca las muestra, así que solo Administración las incluye en la leyenda. */
-export const leyenda = ({ canceladas = false } = {}) => `<div class="legend">
+/** `administracion`: incluye las canceladas (el Dashboard nunca las muestra) y nombra "Particular" a las sin aseguradora. */
+export const leyenda = ({ administracion = false } = {}) => `<div class="legend">
   <span><b style="background:var(--green)"></b>En progreso</span><span><b style="background:var(--blue)"></b>En espera</span>
-  <span><b style="background:var(--gray)"></b>Finalizada</span>${canceladas ? `<span><b style="background:var(--red)"></b>Cancelada</span>` : ""}<span><b style="background:var(--violet)"></b>Con aseguradora</span>
-  <span><b style="background:var(--amber)"></b>Sin aseguradora (No)</span></div>`;
+  <span><b style="background:var(--gray)"></b>Finalizada</span>${administracion ? `<span><b style="background:var(--red)"></b>Cancelada</span>` : ""}
+  <span><b style="background:var(--violet)"></b>${administracion ? "Con aseguradora" : "Aseguradora"}</span>
+  <span><b style="background:var(--amber)"></b>${administracion ? "Particular" : "Sin aseguradora"}</span></div>`;
 
 export const pager = etiqueta => `<div class="pager" role="group" aria-label="Paginación">
   <button class="btn sm ic" data-a="pag" data-d="-1" aria-label="Anterior">${IC.izq}</button>
@@ -67,7 +74,12 @@ export function formulario(p, r = {}, { edicion = false, columna = false } = {})
   const minutos = ajustarDuracion(r.duracionEstimada);
   const duraciones = OPCIONES_DURACION
     .map(m => `<option value="${m}" ${m === minutos ? "selected" : ""}>${etiquetaDuracion(m)}</option>`).join("");
-  const campo = (id, etiqueta, control, para = `${p}${id}`, clase = "") => `<div class="f ${clase}"><label for="${para}">${etiqueta}</label>${control}</div>`;
+  const campo = (id, etiqueta, control, para = `${p}${id}`, clase = "", atributos = "") =>
+    `<div class="f ${clase}" ${atributos}><label for="${para}">${etiqueta}</label>${control}</div>`;
+  const conAseguradora = asegurada(r);
+  const tipoPago = `<select id="${p}tp" data-c="tipoPago" data-form="${p}">
+    <option value="${PARTICULAR}" ${conAseguradora ? "" : "selected"}>Particular</option>
+    <option value="ASEGURADORA" ${conAseguradora ? "selected" : ""}>Aseguradora</option></select>`;
   const sexos = `<option value="">Seleccionar</option>` + Object.entries(SEXO)
     .map(([v, txt]) => `<option value="${v}" ${v === r.sexo ? "selected" : ""}>${txt}</option>`).join("");
   return `<div class="fg ${columna ? "c1" : ""}">
@@ -81,10 +93,13 @@ export function formulario(p, r = {}, { edicion = false, columna = false } = {})
     ${campo("d", "Duración estimada", `<select id="${p}d">${duraciones}</select>`)}
     ${edicion ? campo("e", "Estatus", `<select id="${p}e">${Object.entries(ESTATUS).filter(([v]) => v !== CANCELADA).map(([v, i]) =>
       `<option value="${v}" ${v === r.estatus ? "selected" : ""}>${i.txt}</option>`).join("")}</select>`) : ""}
-    ${campo("a", "Aseguradora (No si no tiene)", `<input id="${p}a" value="${esc(r.aseguradora ?? "No")}">`)}
+    ${campo("tp", "Tipo de pago", tipoPago)}
+    ${campo("a", "Nombre de la aseguradora", `<input id="${p}a" list="lista-aseguradoras" autocomplete="off" value="${conAseguradora ? esc(r.aseguradora) : ""}">`,
+      undefined, "", conAseguradora ? "" : "hidden")}
     ${campo("dx", "Diagnóstico", `<textarea id="${p}dx" rows="3">${esc(r.diagnostico)}</textarea>`, undefined, "ancho")}
     ${campo("se", "Servicios especiales", `<textarea id="${p}se" rows="3">${esc(r.serviciosEspeciales)}</textarea>`, undefined, "ancho")}
-  </div><datalist id="lista-cirujanos">${CIRUJANOS.map(c => `<option value="${c}">`).join("")}</datalist>`;
+  </div><datalist id="lista-cirujanos">${CIRUJANOS.map(c => `<option value="${c}">`).join("")}</datalist>
+  <datalist id="lista-aseguradoras">${estado.aseguradoras.map(a => `<option value="${esc(a)}">`).join("")}</datalist>`;
 }
 
 /** Lee el formulario `p`. Devuelve { datos, error }; `error` es un mensaje en español o null. */
@@ -94,12 +109,13 @@ export function leerFormulario(p, edicion) {
   const datos = {
     nombrePaciente: v("n"), edad: edad === "" ? null : Number(edad), sexo: v("sx"),
     procedimiento: v("p"), cirujano: v("ci"), quirofano: v("q"), fechaCirugia: v("f"),
-    duracionEstimada: Number(v("d")), aseguradora: v("a") || "No",
+    duracionEstimada: Number(v("d")), aseguradora: v("tp") === PARTICULAR ? PARTICULAR : v("a"),
     diagnostico: v("dx") || null, serviciosEspeciales: v("se") || null,
   };
   if (edicion) datos.estatus = v("e");
   const falta = OBLIGATORIOS.find(([k]) => datos[k] == null || datos[k] === ""); // edad 0 es válida
   if (falta) return { datos, error: `Falta ${falta[1]}` };
+  if (!datos.aseguradora) return { datos, error: "Falta el nombre de la aseguradora" };
   if (!Number.isInteger(datos.edad) || datos.edad < 0 || datos.edad > EDAD_MAX) {
     return { datos, error: `La edad debe ser un número entero entre 0 y ${EDAD_MAX}` };
   }

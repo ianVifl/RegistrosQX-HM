@@ -1,5 +1,5 @@
 import io
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from xml.sax.saxutils import escape
 
 from fastapi import Response
@@ -11,43 +11,86 @@ from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from app import bitacora
-from app.schemas import CANCELADA
+from app import bitacora, estadisticas
+from app.schemas import CANCELADA, PARTICULAR, es_particular, normalizar_aseguradora
 
 MEDIA = {
     "pdf": "application/pdf",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 }
 
-SEXO = {"FEMENINO": "Femenino", "MASCULINO": "Masculino"}
+FECHA, HORA, FECHA_HORA = "dd/mm/yyyy", "hh:mm", "dd/mm/yyyy hh:mm"  # formatos de celda de Excel
 
-COLUMNAS = [
-    ("Fecha", lambda c: c.fechaCirugia.strftime("%d/%m/%Y")),
-    ("Hora", lambda c: c.fechaCirugia.strftime("%H:%M")),
+
+def _fin(c) -> datetime:
+    return c.fechaCirugia + timedelta(minutes=c.duracionEstimada)
+
+
+def _tipo_pago(c) -> str:
+    return PARTICULAR if es_particular(c.aseguradora) else "Aseguradora"
+
+
+# XLSX: todos los datos útiles para filtrar y hacer tablas dinámicas. Fechas y horas como valores de
+# Excel (no texto) para que se puedan ordenar y agrupar. (nombre, valor, formato de celda)
+COLUMNAS_XLSX = [
+    ("ID", lambda c: c.id, None),
+    ("Fecha", lambda c: c.fechaCirugia.date(), FECHA),
+    ("Día", lambda c: estadisticas.DIAS[c.fechaCirugia.weekday()], None),
+    ("Mes", lambda c: estadisticas.MESES[c.fechaCirugia.month - 1], None),
+    ("Año", lambda c: c.fechaCirugia.year, None),
+    ("Hora de inicio", lambda c: c.fechaCirugia.time(), HORA),
+    ("Fin estimado", _fin, FECHA_HORA),
+    ("Duración (min)", lambda c: c.duracionEstimada, None),
+    ("Quirófano", lambda c: c.quirofano, None),
+    ("Paciente", lambda c: c.nombrePaciente, None),
+    ("Edad", lambda c: c.edad, None),
+    ("Grupo de edad", lambda c: estadisticas.grupo_edad(c.edad), None),
+    ("Sexo", lambda c: estadisticas.SEXO.get(c.sexo, c.sexo), None),
+    ("Procedimiento", lambda c: c.procedimiento, None),
+    ("Diagnóstico", lambda c: c.diagnostico, None),
+    ("Servicios especiales", lambda c: c.serviciosEspeciales, None),
+    ("Cirujano", lambda c: c.cirujano, None),
+    ("Tipo de pago", _tipo_pago, None),
+    ("Aseguradora", lambda c: normalizar_aseguradora(c.aseguradora), None),
+    ("Estatus", lambda c: c.estatus, None),
+    ("Motivo de cancelación", lambda c: c.motivoCancelacion, None),
+    ("Capturista", lambda c: c.capturista, None),
+    ("Capturada el", lambda c: c.fechaDeRegistro, FECHA_HORA),
+    ("Días de anticipación", lambda c: (c.fechaCirugia.date() - c.fechaDeRegistro.date()).days, None),
+    ("Última persona que la modificó", lambda c: c.actualizadoPor.nombre if c.actualizadoPor else None, None),
+    ("Última actualización", lambda c: c.actualizadoEn, FECHA_HORA),
+]
+
+# PDF horizontal: las columnas deben sumar ≤ 782 pt. "\n" = salto de línea dentro de la celda.
+COLUMNAS_PDF = [
+    ("Fecha", lambda c: f"{c.fechaCirugia:%d/%m/%Y}\n{c.fechaCirugia:%H:%M}"),
     ("Quirófano", lambda c: c.quirofano),
-    ("Paciente", lambda c: c.nombrePaciente),
-    ("Edad", lambda c: c.edad),
-    ("Sexo", lambda c: SEXO.get(c.sexo, c.sexo)),
+    ("Paciente", lambda c: f"{c.nombrePaciente}\n{c.edad} años · {estadisticas.SEXO.get(c.sexo, c.sexo)}"),
     ("Procedimiento", lambda c: c.procedimiento),
     ("Diagnóstico", lambda c: c.diagnostico or ""),
     ("Servicios especiales", lambda c: c.serviciosEspeciales or ""),
     ("Cirujano", lambda c: c.cirujano),
     ("Duración (min)", lambda c: c.duracionEstimada),
     ("Estatus", lambda c: c.estatus),
-    ("Aseguradora", lambda c: c.aseguradora or "No"),
+    ("Aseguradora", lambda c: normalizar_aseguradora(c.aseguradora)),
+    ("Capturista", lambda c: c.capturista or ""),
+    ("Capturada", lambda c: f"{c.fechaDeRegistro:%d/%m/%Y}\n{c.fechaDeRegistro:%H:%M}"),
 ]
-ANCHOS = [48, 30, 54, 76, 26, 48, 78, 86, 82, 70, 42, 64, 60]  # PDF horizontal: suman ≤ 782 pt
+# Mínimos medidos con reportlab.pdfbase.pdfmetrics.stringWidth (texto + 6 pt de padding), para que ninguna palabra
+# se parta: "Quirófano 1" 48, "Apendicectomía" 64, "transoperatorio" 60, "Duración" 41, "PROGRAMADA" 64, "Aseguradora" 56.
+ANCHOS_PDF = [50, 50, 94, 80, 82, 74, 74, 42, 64, 58, 62, 52]
 
-# Con alguna cancelada se agrega el motivo; las demás columnas se angostan para seguir cabiendo en 782 pt.
-COLUMNAS_CON_MOTIVO = COLUMNAS + [("Motivo de cancelación", lambda c: c.motivoCancelacion or "")]
-ANCHOS_CON_MOTIVO = [48, 30, 50, 66, 26, 44, 66, 64, 60, 62, 42, 66, 56, 102]  # mínimos medidos: "PROGRAMADA" 64, "Colecistectomía" 63
+# Con alguna cancelada se agrega el motivo y las demás columnas se angostan.
+COLUMNAS_PDF_CON_MOTIVO = COLUMNAS_PDF + [("Motivo de cancelación", lambda c: c.motivoCancelacion or "")]
+ANCHOS_PDF_CON_MOTIVO = [48, 48, 80, 70, 64, 62, 62, 42, 64, 56, 56, 48, 82]
 
 
-def columnas_cirugias(cirugias) -> tuple[list, list]:
-    """La columna "Motivo de cancelación" solo aparece si en el reporte hay alguna cirugía cancelada."""
+def columnas_pdf(cirugias) -> tuple[list, list]:
+    """La columna "Motivo de cancelación" solo aparece en el PDF si hay alguna cirugía cancelada."""
     if any(c.estatus == CANCELADA for c in cirugias):
-        return COLUMNAS_CON_MOTIVO, ANCHOS_CON_MOTIVO
-    return COLUMNAS, ANCHOS
+        return COLUMNAS_PDF_CON_MOTIVO, ANCHOS_PDF_CON_MOTIVO
+    return COLUMNAS_PDF, ANCHOS_PDF
+
 
 COLUMNAS_BITACORA = [
     ("Fecha", lambda b: b.fecha.strftime("%d/%m/%Y")),
@@ -61,10 +104,6 @@ COLUMNAS_BITACORA = [
 ANCHOS_BITACORA = [52, 46, 140, 85, 55, 30, 370]
 
 
-MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio",
-         "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
-
-
 def _es_mes_completo(desde: date, hasta: date) -> bool:
     """Del día 1 al último día del mismo mes."""
     return desde.day == 1 and (hasta.year, hasta.month) == (desde.year, desde.month) \
@@ -75,7 +114,7 @@ def titulo_rango(desde: date, hasta: date) -> str:
     if desde == hasta:
         return f"Cirugías del {desde:%d/%m/%Y}"
     if _es_mes_completo(desde, hasta):
-        return f"Cirugías de {MESES[desde.month - 1]} de {desde.year}"
+        return f"Cirugías de {estadisticas.MESES[desde.month - 1].lower()} de {desde.year}"
     return f"Cirugías del {desde:%d/%m/%Y} al {hasta:%d/%m/%Y}"
 
 
@@ -88,43 +127,98 @@ def nombre_rango(desde: date, hasta: date) -> str:
     return f"cirugias_{desde.isoformat()}_a_{hasta.isoformat()}"
 
 
-def generar_xlsx(filas, titulo: str, columnas=COLUMNAS, hoja: str = "Cirugías") -> bytes:
+_AZUL = "1D4ED8"
+
+
+def _cabecera(celdas) -> None:
+    for celda in celdas:
+        celda.font = Font(bold=True, color="FFFFFF")
+        celda.fill = PatternFill("solid", fgColor=_AZUL)
+        celda.alignment = Alignment(vertical="center")
+
+
+def _ajustar_anchos(ws, maximo: int = 45) -> None:
+    for i, col in enumerate(ws.columns, start=1):
+        ancho = max(len(str(celda.value)) if celda.value is not None else 0 for celda in col)
+        ws.column_dimensions[get_column_letter(i)].width = min(max(ancho, 6) + 3, maximo)
+
+
+def generar_xlsx(filas, titulo: str, columnas, hoja: str = "Cirugías", resumen: dict | None = None) -> bytes:
+    """`columnas`: (nombre, valor) o (nombre, valor, formato de celda). `resumen`: agrega la hoja "Resumen"."""
     wb = Workbook()
     ws = wb.active
     ws.title = hoja  # Excel no admite / : ? * [ ] en el nombre de la hoja, por eso no se usa el título
-    ws.append([n for n, _ in columnas])
-    for celda in ws[1]:
-        celda.font = Font(bold=True, color="FFFFFF")
-        celda.fill = PatternFill("solid", fgColor="1D4ED8")
-        celda.alignment = Alignment(vertical="center")
+    ws.append([nombre for nombre, *_ in columnas])
+    _cabecera(ws[1])
     for fila in filas:
-        ws.append([f(fila) for _, f in columnas])
-    for renglon in ws.iter_rows(min_row=2):
-        for celda in renglon:
+        ws.append([f(fila) for _, f, *_ in columnas])
+    for i, (_, _, *formato) in enumerate(columnas, start=1):
+        for (celda,) in ws.iter_rows(min_row=2, min_col=i, max_col=i):
             celda.alignment = Alignment(vertical="top", wrap_text=True)  # diagnóstico y servicios pueden ser largos
-    for i, col in enumerate(ws.columns, start=1):
-        ancho = max(len(str(celda.value or "")) for celda in col)
-        ws.column_dimensions[get_column_letter(i)].width = min(ancho + 3, 45)
+            if formato and formato[0]:
+                celda.number_format = formato[0]
+    _ajustar_anchos(ws)
     ws.freeze_panes = "A2"
+    ws.auto_filter.ref = ws.dimensions  # flechas de filtro en los encabezados
+    if resumen is not None:
+        _hoja_resumen(wb, titulo, resumen)
     wb.properties.title = titulo
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
 
 
-def generar_pdf(filas, titulo: str, columnas=COLUMNAS, anchos=ANCHOS) -> bytes:
+SECCIONES_RESUMEN = [
+    ("Por estatus", "porEstatus"), ("Por quirófano", "porQuirofano"), ("Por cirujano", "porCirujano"),
+    ("Por aseguradora", "porAseguradora"), ("Por sexo", "porSexo"), ("Por grupo de edad", "porGrupoEdad"),
+    ("Por día de la semana", "porDiaSemana"), ("Por mes", "porMes"), ("Por capturista", "porCapturista"),
+]
+
+
+def _hoja_resumen(wb, titulo: str, r: dict) -> None:
+    """Totales y conteos del mismo conjunto de cirugías del reporte. Cada conteo con su porcentaje."""
+    ws = wb.create_sheet("Resumen")
+    ws.append([f"Resumen: {titulo}"])
+    ws["A1"].font = Font(bold=True, size=14)
+    total = r["total"]
+    pct = lambda n: n / total if total else 0
+    lider = r["aseguradoraTop"]
+    ws.append([])
+    for etiqueta, valor, porcentaje in [
+        ("Total de cirugías", total, None),
+        ("Particulares", r["particulares"], pct(r["particulares"])),
+        ("Con aseguradora", r["conAseguradora"], pct(r["conAseguradora"])),
+        ("Aseguradora con más cirugías", f"{', '.join(lider['nombres'])} ({lider['total']})" if lider else "-", None),
+    ]:
+        ws.append([etiqueta, valor, porcentaje])
+        ws.cell(ws.max_row, 1).font = Font(bold=True)
+        ws.cell(ws.max_row, 3).number_format = "0.0%"
+    for nombre, clave in SECCIONES_RESUMEN:
+        ws.append([])
+        ws.append([nombre, "Cirugías", "%"])
+        _cabecera(ws[ws.max_row])
+        for fila in r[clave]:
+            ws.append([fila["nombre"], fila["total"], pct(fila["total"])])
+            ws.cell(ws.max_row, 3).number_format = "0.0%"
+    ws.column_dimensions["A"].width = 38
+    ws.column_dimensions["B"].width = 14
+    ws.column_dimensions["C"].width = 10
+
+
+def generar_pdf(filas, titulo: str, columnas, anchos) -> bytes:
     estilos = getSampleStyleSheet()
     celda = ParagraphStyle("celda", parent=estilos["BodyText"], fontSize=8, leading=10)
     cabecera = ParagraphStyle("cab", parent=celda, textColor=colors.white, fontName="Helvetica-Bold")
 
     def p(valor, estilo):
-        return Paragraph(escape(str(valor)), estilo)  # escape: reportlab interpreta marcado
+        # escape: reportlab interpreta marcado; "\n" se convierte en salto de línea dentro de la celda
+        return Paragraph(escape(str(valor)).replace("\n", "<br/>"), estilo)
 
     datos = [[p(n, cabecera) for n, _ in columnas]]
     datos += [[p(f(fila), celda) for _, f in columnas] for fila in filas]
     tabla = Table(datos, repeatRows=1, colWidths=anchos)
     tabla.setStyle(TableStyle([
-        ("LEFTPADDING", (0, 0), (-1, -1), 3),  # 13 columnas: el padding por defecto (6) parte las palabras
+        ("LEFTPADDING", (0, 0), (-1, -1), 3),  # muchas columnas: el padding por defecto (6) parte las palabras
         ("RIGHTPADDING", (0, 0), (-1, -1), 3),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1D4ED8")),
         ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
@@ -140,11 +234,14 @@ def generar_pdf(filas, titulo: str, columnas=COLUMNAS, anchos=ANCHOS) -> bytes:
 
 def respuesta_archivo(filas, formato: str, titulo: str, nombre: str,
                       columnas=None, anchos=None, hoja: str = "Cirugías") -> Response:
-    """Sin `columnas`, las filas son cirugías y las columnas se eligen con columnas_cirugias()."""
-    if columnas is None:
-        columnas, anchos = columnas_cirugias(filas)
-    contenido = (generar_pdf(filas, titulo, columnas, anchos) if formato == "pdf"
-                 else generar_xlsx(filas, titulo, columnas, hoja))
+    """Sin `columnas`, las filas son cirugías: PDF compacto, o XLSX con todas las columnas y hoja Resumen."""
+    if columnas is not None:
+        contenido = (generar_pdf(filas, titulo, columnas, anchos) if formato == "pdf"
+                     else generar_xlsx(filas, titulo, columnas, hoja))
+    elif formato == "pdf":
+        contenido = generar_pdf(filas, titulo, *columnas_pdf(filas))
+    else:
+        contenido = generar_xlsx(filas, titulo, COLUMNAS_XLSX, hoja, resumen=estadisticas.calcular(filas))
     return Response(
         content=contenido,
         media_type=MEDIA[formato],

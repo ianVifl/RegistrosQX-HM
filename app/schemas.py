@@ -6,6 +6,18 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validat
 
 
 CANCELADA = "CANCELADA"
+PARTICULAR = "Particular"
+# "No" y "Sin aseguradora" son los valores que se guardaban antes para "sin aseguradora"
+_SIN_ASEGURADORA = {"", "no", "particular", "sin aseguradora"}
+
+
+def es_particular(aseguradora: str | None) -> bool:
+    return (aseguradora or "").strip().lower() in _SIN_ASEGURADORA
+
+
+def normalizar_aseguradora(aseguradora: str | None) -> str:
+    """El nombre de la aseguradora, o "Particular" si no tiene (también para los registros viejos con "No")."""
+    return PARTICULAR if es_particular(aseguradora) else aseguradora.strip()
 
 
 class EstatusCirugia(str, Enum):
@@ -29,7 +41,7 @@ class CirugiaBase(BaseModel):
     duracionEstimada: int = Field(gt=0, le=720, multiple_of=30)
     cirujano: str = Field(min_length=1, max_length=150)
     quirofano: str = Field(min_length=1, max_length=50)
-    aseguradora: str | None = Field(default="No", max_length=255)
+    aseguradora: str | None = Field(default=PARTICULAR, max_length=255)
     serviciosEspeciales: str | None = None
     diagnostico: str | None = None
 
@@ -46,8 +58,8 @@ class CirugiaBase(BaseModel):
 
     @field_validator("aseguradora", mode="after")
     @classmethod
-    def aseguradora_por_defecto(cls, v):
-        return v or "No"
+    def aseguradora_o_particular(cls, v):
+        return normalizar_aseguradora(v)
 
     @field_validator("serviciosEspeciales", "diagnostico", mode="after")
     @classmethod
@@ -88,18 +100,19 @@ class CirugiaOut(BaseModel):
     cirujano: str
     estatus: str
     quirofano: str
-    aseguradora: str | None = "No"
+    aseguradora: str = PARTICULAR
     serviciosEspeciales: str | None = None
     diagnostico: str | None = None
     motivoCancelacion: str | None = None
     fechaDeRegistro: datetime
+    capturista: str | None = None  # nombre de quien la registró
 
     model_config = ConfigDict(from_attributes=True)
 
-    @field_validator("aseguradora", mode="after")
+    @field_validator("aseguradora", mode="before")
     @classmethod
-    def aseguradora_por_defecto(cls, v):
-        return v or "No"
+    def aseguradora_o_particular(cls, v):
+        return normalizar_aseguradora(v)
 
     @computed_field
     @property
@@ -183,3 +196,4 @@ class BitacoraOut(BaseModel):
     entidadId: int | None
     detalle: dict | None
     resumen: str
+

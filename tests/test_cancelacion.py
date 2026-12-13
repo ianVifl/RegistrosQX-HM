@@ -1,10 +1,10 @@
-import io
 from datetime import datetime
 
 import pytest
-from openpyxl import load_workbook
 
-from app import crud
+from app import crud, exports
+from app.models import Cirugia
+from tests.conftest import filas_xlsx
 
 MOTIVO = {"motivo": "Paciente con fiebre"}
 
@@ -113,28 +113,37 @@ def test_reactivar_en_horario_ya_ocupado_da_409(client, crear):
 
 # ---------- Reportes ----------
 
-def _encabezados(client, **params):
-    r = client.get("/reportes/exportar", params={"formato": "xlsx", "desde": "2026-10-20", "hasta": "2026-10-26", **params})
-    hoja = load_workbook(io.BytesIO(r.content)).active
-    return [c.value for c in hoja[1]], [[c.value for c in fila] for fila in hoja.iter_rows(min_row=2)]
+def _reporte(client):
+    r = client.get("/reportes/exportar", params={"formato": "xlsx", "desde": "2026-10-20", "hasta": "2026-10-26"})
+    return filas_xlsx(r.content)
 
 
-def test_reporte_sin_canceladas_no_lleva_motivo(client, crear):
+def test_xlsx_siempre_lleva_la_columna_motivo(client, crear):
     crear()
-    encabezados, _ = _encabezados(client)
-    assert "Motivo de cancelación" not in encabezados
+    assert _reporte(client)[0]["Motivo de cancelación"] is None
 
 
-def test_reporte_con_canceladas_lleva_motivo(client, crear):
+def test_xlsx_con_canceladas_lleva_el_motivo(client, crear):
     crear(nombrePaciente="Sí sucedió")
     id_ = crear(nombrePaciente="Cancelada", quirofano="Quirófano 2").json()["id"]
     _cancelar(client, id_)
 
-    encabezados, filas = _encabezados(client)
+    motivos = {f["Paciente"]: f["Motivo de cancelación"] for f in _reporte(client)}
 
-    assert encabezados[-1] == "Motivo de cancelación"
-    motivos = {fila[3]: fila[-1] for fila in filas}
     assert motivos == {"Sí sucedió": None, "Cancelada": "Paciente con fiebre"}
+
+
+def test_pdf_solo_lleva_motivo_si_hay_canceladas(client, crear, db):
+    id_ = crear().json()["id"]
+    cirugias = [db.get(Cirugia, id_)]
+    assert exports.columnas_pdf(cirugias)[0] == exports.COLUMNAS_PDF
+
+    _cancelar(client, id_)
+    db.commit()  # cierra la transacción: con REPEATABLE READ seguiría viendo el estatus anterior
+
+    columnas, anchos = exports.columnas_pdf(cirugias)
+    assert columnas[-1][0] == "Motivo de cancelación"
+    assert sum(anchos) <= 782 and len(anchos) == len(columnas)
 
 
 def test_pdf_con_motivo(client, crear):

@@ -48,6 +48,7 @@ export const API = {
 
   // Cirugías
   listar: (desde, hasta) => peticion(`/cirugias?desde=${desde}&hasta=${hasta}`),
+  aseguradoras: () => peticion("/cirugias/aseguradoras"),
   buscar: (q, pagina = 1, tamano = 20) => peticion(`/cirugias/buscar?${consulta({ q, pagina, tamano })}`),
   crear: datos => peticion("/cirugias", { method: "POST", body: cuerpo(datos) }),
   modificar: (id, datos) => peticion(`/cirugias/${id}`, { method: "PUT", body: cuerpo(datos) }),

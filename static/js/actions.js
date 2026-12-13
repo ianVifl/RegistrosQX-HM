@@ -1,12 +1,15 @@
 
 import { estado, diaDash, lunes } from "./state.js";
 import { API } from "./api.js";
-import { $, esc, pad, sumarDias, lunesDe } from "./utils.js";
+import { $, esc, pad, sumarDias, lunesDe, PARTICULAR } from "./utils.js";
 import { leerFormulario } from "./components.js";
 import { toast, confirmar, pedirMotivo } from "./ui.js";
 import { cargar, render } from "./app.js";
 
 const buscar = id => estado.datos.find(r => r.id === id);
+
+/** Sugerencias del campo "Nombre de la aseguradora"; se recargan tras guardar por si se escribió una nueva. */
+export const cargarAseguradoras = () => API.aseguradoras().then(lista => { estado.aseguradoras = lista; }, () => {});
 
 async function ejecutar(operacion, mensajeOk, alTerminar) {
   try {
@@ -33,7 +36,7 @@ const acciones = {
   async nuevo() {
     const { datos, error } = leerFormulario("n", false);
     if (error) return toast(error, true);
-    await ejecutar(() => API.crear(datos), "Cirugía registrada", () => {
+    await ejecutar(() => API.crear(datos).then(cargarAseguradoras), "Cirugía registrada", () => {
       estado.panel = false;
       estado.semana = lunesDe(datos.fechaCirugia.slice(0, 10)); // se muestra la semana del nuevo registro
       $("slide").innerHTML = "";                    // se recrea limpio en el siguiente render
@@ -49,7 +52,7 @@ const acciones = {
     if (error) return toast(error, true);
     const nombre = esc(buscar(id)?.nombrePaciente ?? "este registro");
     if (!await confirmar({ titulo: "Guardar cambios", mensaje: `Se actualizará el registro de <b>${nombre}</b>.`, boton: "Guardar" })) return;
-    await ejecutar(() => API.modificar(id, datos), "Cambios guardados", () => { estado.abierto = null; });
+    await ejecutar(() => API.modificar(id, datos).then(cargarAseguradoras), "Cambios guardados", () => { estado.abierto = null; });
   },
   async cancelar(b) {
     const id = Number(b.dataset.id);
@@ -100,6 +103,12 @@ const acciones = {
 // Cambios en <select> con data-c
 const cambios = {
   mes() { estado.mesReporte = `${$("ranio").value}-${pad($("rmes").value)}`; render(); },
+  /** Particular oculta el nombre de la aseguradora; Aseguradora lo muestra y lo enfoca. */
+  tipoPago(s) {
+    const nombre = $(`${s.dataset.form}a`);
+    nombre.closest(".f").hidden = s.value === PARTICULAR;
+    if (s.value !== PARTICULAR) nombre.focus();
+  },
 };
 
 export function iniciarAcciones() {

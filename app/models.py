@@ -1,6 +1,9 @@
-from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, true
+from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, true
+from sqlalchemy.orm import relationship
 
+from app import config
 from app.database import Base
+from app.schemas import PARTICULAR
 
 UTF8 = {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"}
 
@@ -15,18 +18,28 @@ class Cirugia(Base):
     sexo = Column(String(10), nullable=False)
     fechaCirugia = Column(DateTime, nullable=False)
     procedimiento = Column(String(255), nullable=False)
-    fechaDeRegistro = Column(DateTime, default=func.now(), nullable=False)
+    # Hora de México (APP_TZ) en el momento del alta. func.now() usaría la hora del servidor de BD, que puede estar en UTC.
+    fechaDeRegistro = Column(DateTime, default=config.ahora, nullable=False)
     duracionEstimada = Column(Integer, nullable=False)
     cirujano = Column(String(150), nullable=False)
     estatus = Column(String(30), nullable=False, default="PROGRAMADA", server_default="PROGRAMADA")
     quirofano = Column(String(50), nullable=False)
-    aseguradora = Column(String(255), nullable=True, default="Sin aseguradora")
+    aseguradora = Column(String(255), nullable=True, default=PARTICULAR)  # nombre de la aseguradora o "Particular"
     serviciosEspeciales = Column(Text, nullable=True)
     diagnostico = Column(Text, nullable=True)
     motivoCancelacion = Column(Text, nullable=True)  # solo mientras estatus = CANCELADA
     creadoPorId = Column(Integer, ForeignKey("usuarios.id", name="fk_cirugias_creado_por"), nullable=True)
     actualizadoPorId = Column(Integer, ForeignKey("usuarios.id", name="fk_cirugias_actualizado_por"), nullable=True)
     actualizadoEn = Column(DateTime, nullable=True)
+
+    # joined: el nombre llega en la misma consulta (un JOIN), no una consulta extra por cirugía
+    creadoPor = relationship("Usuario", foreign_keys=[creadoPorId], lazy="joined")
+    actualizadoPor = relationship("Usuario", foreign_keys=[actualizadoPorId], lazy="joined")
+
+    @property
+    def capturista(self) -> str | None:
+        """Nombre de quien registró la cirugía (el nombre actual de su cuenta)."""
+        return self.creadoPor.nombre if self.creadoPor else None
 
 
 class Usuario(Base):

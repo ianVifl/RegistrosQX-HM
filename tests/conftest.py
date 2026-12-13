@@ -5,12 +5,14 @@ import os
 os.environ["DB_NAME"] = os.getenv("TEST_DB_NAME", "registros_cirugias_test")
 os.environ.setdefault("SECRET_KEY", "clave-solo-para-tests-" + "x" * 32)
 
+import io
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from openpyxl import load_workbook
 from sqlalchemy import create_engine, text
 
 from app import config, seguridad
@@ -119,3 +121,11 @@ def crear(client):
     def _crear(**cambios):
         return client.post("/cirugias", json={**CIRUGIA, **cambios})
     return _crear
+
+
+def filas_xlsx(contenido: bytes, hoja: str | None = None) -> list[dict]:
+    """Filas de una hoja como diccionarios {encabezado: valor}: los tests no dependen del orden de las columnas."""
+    libro = load_workbook(io.BytesIO(contenido))
+    ws = libro[hoja] if hoja else libro.active
+    encabezados = [c.value for c in ws[1]]
+    return [dict(zip(encabezados, [c.value for c in fila])) for fila in ws.iter_rows(min_row=2)]

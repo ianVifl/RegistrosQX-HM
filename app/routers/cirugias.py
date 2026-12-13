@@ -83,6 +83,13 @@ def buscar_cirugias(
     return crud.buscarCirugias(db, q.strip(), pagina, tamano)
 
 
+@router.get("/aseguradoras", response_model=list[str], dependencies=[Depends(seguridad.editor)])
+def listar_aseguradoras(db: Session = Depends(get_db)) -> list[str]:
+    """Aseguradoras ya usadas, para sugerirlas en el formulario y evitar variantes del mismo nombre."""
+    return crud.aseguradorasUsadas(db)
+
+
+# Las rutas fijas (/buscar, /aseguradoras) van antes de /{cirugia_id}: si no, FastAPI intentaría convertirlas en id.
 @router.get("/{cirugia_id}", response_model=CirugiaOut, dependencies=[Depends(seguridad.cualquier_rol)])
 def obtener_cirugia(cirugia_id: int, db: Session = Depends(get_db)) -> models.Cirugia:
     return _obtener(db, cirugia_id)
